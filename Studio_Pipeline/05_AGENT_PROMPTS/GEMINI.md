@@ -1,6 +1,6 @@
-# AGENT PROMPT SPEC: GEMINI PRO (`Gemini 4 Neon`, Thinking: `High`)
+# AGENT PROMPT SPEC: GEMINI PRO (`Neon High`)
 
-- **Browser Tab**: `https://aistudio.google.com/prompts/new_chat` (Google AI Studio Playground — Dedicated fresh chat, Model: `Gemini 4 Neon` / `gemini-4-neon`, Thinking Level: `High`)
+- **Browser Tab**: `https://gemini.google.com/app` (Google Gemini Web — Dedicated fresh chat, Model Picker: `Neon High`)
 - **Quota Tier**: Owner Pro Plan — Primary code & script generator.
 
 ## Role & When to Invoke

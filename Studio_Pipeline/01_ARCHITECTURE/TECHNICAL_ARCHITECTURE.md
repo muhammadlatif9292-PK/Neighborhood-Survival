@@ -53,7 +53,8 @@
 ```text
 E:\NEIGHBORHOOD_SURVIVAL\
 ├── .git\                      (Initialized 2026-12-06, main branch)
-├── .gitignore                 (Excludes Game/.godot/, Builds/*, APKs, keystores, Docs/)
+├── .gitignore                 (Excludes Game/.godot/, Builds/*, APKs, keystores, Docs/, heavy Asset_Library binaries)
+├── Asset_Library\             (Engine-agnostic master library: 00_CLEARED_SOURCE, 01_PRIVATE_PROTOTYPE, 02_QUARANTINE_RAW, 99_CONVERSION_PIPELINES)
 ├── Docs\                      (Existing 190 reference files — preserved intact locally, ignored by Git)
 ├── Studio_Pipeline\           (Multi-AI orchestration & memory — active)
 ├── Reports\                   (Build & verification report outputs)

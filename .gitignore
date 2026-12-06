@@ -22,6 +22,30 @@ Builds/*
 # Commercial-game reverse-engineering reference library (kept locally & on Drive only)
 Docs/
 
+# Engine-agnostic Asset_Library: keep docs/pipelines in Git, exclude prototype/quarantine & heavy binaries (stored on Drive)
+Asset_Library/01_PRIVATE_PROTOTYPE/*
+!Asset_Library/01_PRIVATE_PROTOTYPE/README.md
+Asset_Library/02_QUARANTINE_RAW/*
+!Asset_Library/02_QUARANTINE_RAW/README.md
+Asset_Library/**/*.fbx
+Asset_Library/**/*.glb
+Asset_Library/**/*.gltf
+Asset_Library/**/*.blend
+Asset_Library/**/*.obj
+Asset_Library/**/*.wav
+Asset_Library/**/*.ogg
+Asset_Library/**/*.mp3
+Asset_Library/**/*.mp4
+Asset_Library/**/*.png
+Asset_Library/**/*.tga
+Asset_Library/**/*.jpg
+Asset_Library/**/*.zip
+Asset_Library/**/*.rar
+Asset_Library/**/*.xapk
+Asset_Library/**/*.pak
+Asset_Library/**/*.sig
+Asset_Library/**/*.usmap
+
 # OS / Editor artifacts
 .DS_Store
 Thumbs.db
