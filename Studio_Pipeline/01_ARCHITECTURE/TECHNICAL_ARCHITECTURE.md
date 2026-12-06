@@ -15,7 +15,7 @@
 | **Development PC** | `Panasonic Corporation CF-31JBGEF1M`, `Intel Core i5-2520M @ 2.50GHz` (2C/4T), `3.89 GB (4 GB)` RAM, `Intel HD Graphics 3000`, `KINGSTON SUV400S37240G` 223.57 GB SSD, `Windows 10 Home 10.0.19045` | Verified via CIM + Godot log |
 | **Disk Space** | `C:` 97.96 GB free; `E:` 66.52 GB free | Verified |
 | **Version Control** | Git `2.55.0.windows.3` (`E:\NEIGHBORHOOD_SURVIVAL\.git\`, branch `main`) | **Initialized** (`.gitignore` excludes `Game/.godot/`, `Builds/*`, `Docs/`, APKs, keystores) |
-| **Android Tools (`adb`)** | `E:\tools\platform-tools\adb.exe` installed; 0 devices attached right now | Needs phone USB connection |
+| **Android Tools (`adb`)** | `E:\tools\platform-tools\adb.exe` installed; **`TECNO BG6` (`109973341V002618`) verified** | Android 13 (SDK 33, `low_ram=true`), Unisoc T606, Mali-G57 GLES 3.2 (ASTC), `720x1612` @ `320` dpi (`80 px` cutout), `3.68 GiB` RAM (`1.32 GiB` idle avail) |
 | **Android APK Export** | **MISSING LOCALLY** (`export_templates` empty; no local JDK/SDK) | **Primary Route Recommended (ChatGPT)**: GitHub Actions Linux build (pinned Godot 4.3, OpenJDK 17, SDK 34, Build Tools 34.0.0, NDK r23c, CMake 3.10.2.4988404); **Fallback**: Colab |
 
 ---

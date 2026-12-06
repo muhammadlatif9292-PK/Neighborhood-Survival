@@ -22,7 +22,7 @@ Establish the clean Godot 4.3 (`gl_compatibility`, GDScript) starter project in 
     - `CameraRig.gd`: independent follow/smooth rig with profile hooks (`Exploration`, `Escape`, `Combat`, `Horror`), camera-relative basis, pitch limits, collision avoidance; Task 002a implements follow + escape look-ahead baseline.
     - `TouchInput.gd`: semantic gesture adapter (left-half relative drag, right-half 4-dir swipes, explicit action button hook, touch ID tracking for two thumbs, 1 gesture = 1 action, UI rect exclusion, focus-loss reset, keyboard fallback, **preserved camera-look intent channel**).
     - Primitive greybox level (`>= 0.5 m` thick walls to prevent tunneling at `11 m/s`).
-    - Debug overlay (`>= 48 dp` controls) + `perf.csv` / `perf_summary.txt` logging (`30 fps` / `33.3 ms` budget, avg, p95, worst 1%/max frame time, static memory, draw calls) + `30/60 fps` toggle + base-res option + `50`-swipe harness.
+    - Debug overlay (`>= 48 dp` = `>= 96 px` controls; respect `80 px` landscape cutout safe area) + `perf.csv` / `perf_summary.txt` logging (`30 fps` / `33.3 ms` budget, avg, p95, worst 1%/max frame time, static memory, draw calls) + `30/60 fps` toggle + base-res option + `50`-swipe harness.
     - Remote Android debug APK build workflow (**GitHub Actions primary**, pinned to Godot `4.3` stable, matching 4.3 templates, OpenJDK 17, Android SDK 34, Build Tools `34.0.0`, NDK `r23c`, CMake `3.10.2.4988404`; Colab verified fallback; no release keystore yet).
 - **Out of Scope (Strictly Forbidden)**:
   - Complex general-purpose action frameworks, zombies, combat systems, weapons, chunk generation, final art/animations, `E:\UPLOAD_TO_DRIVE\` commercial packs, or plugins.
@@ -31,7 +31,7 @@ Establish the clean Godot 4.3 (`gl_compatibility`, GDScript) starter project in 
 ## 3. Dependencies
 - Godot `4.3.stable.official.77dcf97d8` (`E:\REVERSE ENGINEERING\04_TOOLS_ENGINE\Godot_v4.3-stable_win64_console.exe`) — **VERIFIED PRESENT**.
 - GitHub Actions private repo setup (manual `workflow_dispatch` / controlled triggers) — **To specify in Claude `SPECIFICATION`**.
-- Tecno phone connected via USB debugging (`adb.exe`) for model confirmation & real-device testing — **PENDING HUMAN** (`RISK-006`).
+- **Tecno BG6 Phone (`109973341V002618`) Verified via ADB (`ACT-002B`)** — **VERIFIED PRESENT**: `TECNO BG6` (Spark Go 2024), Android 13 Go (`low_ram=true`), Unisoc T606 (8-core, `arm64-v8a`), Mali-G57 GLES 3.2 (ASTC), `720x1612` (`1612x720` landscape) @ `320` dpi (`2.0x`), `80 px` cutout, `3.68 GiB` total RAM (`1.32 GiB` idle available), `60/90 Hz`.
 - Claude Free Tier reset (`>= 22:50` 2026-12-06) — **PENDING** (`RISK-005`).
 
 ## 4. Relevant Game Bible Anchors
@@ -56,8 +56,8 @@ Establish the clean Godot 4.3 (`gl_compatibility`, GDScript) starter project in 
 ## 8. Risks & Unresolved Questions
 1. GitHub Actions APK pipeline & exact pinned Godot 4.3 template/NDK `r23c` workflow needs formal spec & end-to-end test (`RISK-002`).
 2. Claude Free Tier paused until `22:50` (`RISK-005`).
-3. Tecno Spark exact model/chipset/RAM unverified via `adb` (`RISK-006`).
-4. Preserved camera-look input channel gesture mapping deferred to later task; must remain clean/unclaimed in `TouchInput.gd`.
+3. Preserved camera-look input channel gesture mapping deferred to later task; must remain clean/unclaimed in `TouchInput.gd`.
+4. Android Go (`low_ram=true`) leaves `~1.32 GiB` idle available RAM and has an `80 px` (`40 dp`) punch-hole cutout—keep Task 002a PSS memory lean and UI inside safe insets.
 
 ## 9. Verification Procedure
 1. Local Godot 4.3 headless `--import` and `-s res://tests/headless_test.gd`.

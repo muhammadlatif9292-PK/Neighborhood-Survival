@@ -20,6 +20,11 @@ Workflow Boundary: Do NOT write complete GDScript files or run bash builds in yo
 - `.gitignore` excludes `Game/.godot/`, `Builds/`, `*.apk`, `*.keystore`, and `Docs/` (190 commercial RE reference files remain safely local on disk, never committed to Git).
 - Clean starter Godot 4.3 (`GL Compatibility`) project created and verified at `E:\NEIGHBORHOOD_SURVIVAL\Game\`:
   - `project.godot`, `icon.svg`, `scenes/main.tscn`, plus empty `scenes/`, `scripts/`, `resources/`, `configuration/`, `tests/` directories (and top-level `Reports/` and `Builds/`).
+- **Verified Target Phone (`adb` live measurement on `109973341V002618`)**:
+  - Model: `TECNO BG6` (`TECNO-BG6`, Spark Go 2024), Android `13` (SDK `33`), **`ro.config.low_ram = true`** (Android Go Edition).
+  - SoC / GPU: `Unisoc T606` (`ums9230`, 8 cores, `arm64-v8a` + `armeabi-v7a`), `ARM Mali-G57` (`OpenGL ES 3.2 v1.r40p0`, hardware **ASTC** + `ETC2` supported).
+  - Display: `720x1612` (`1612x720` landscape) at `320` dpi (`2.0x` scale -> `48 dp = 96 px`), active `60 Hz` (`90 Hz` supported), **`80 px` (`40 dp`) top display cutout** (side safe-area inset in landscape).
+  - Memory / Storage: `MemTotal = 3,861,584 kB (~3.68 GiB)`, `MemAvailable = 1,384,028 kB (~1.32 GiB)` idle, `11 GB` free storage. (Because `low_ram=true`, keep target runtime memory tight and respect the `80 px` cutout margin).
 - Note on your previous container run: it paused on quota after hitting `Compile Error: Identifier not found: Tuning` at `res://tests/headless_test.gd:44`. We are starting `TASK_002A` cleanly on disk from this spec so Gemini 4 Neon resolves `Tuning` cleanly from scratch.
 
 ### 2. ChatGPT External Design Review Summary (Input to Spec)

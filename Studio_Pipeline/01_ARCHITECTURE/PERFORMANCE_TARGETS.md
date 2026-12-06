@@ -1,6 +1,6 @@
 # NEIGHBORHOOD SURVIVAL — PERFORMANCE TARGETS & HARDWARE CONSTRAINTS
 
-> **Mandatory Rule (`T8`)**: All numbers below marked `[TEST]` are starting budgets to validate and tune on the actual Tecno phone. Never treat assumed estimates as verified benchmarks.
+> **Mandatory Rule (`T8`)**: Gameplay budgets below marked `[TEST]` are starting targets to measure on the phone (`04_TESTING/PERFORMANCE_REPORTS/DEVICE_PROFILE_TECNO_BG6.md`). Device specifications below are **ADB-VERIFIED** on `2026-12-06`.
 
 ---
 
@@ -13,30 +13,39 @@
 - **Operational Impact**:
   - Keep Godot scenes modular and texture imports compact (`<= 512 px`).
   - Run automated Godot logic/input checks headless (`Godot_v4.3-stable_win64_console.exe --headless`).
-  - Close unneeded browser tabs before opening full Godot Editor; offload heavy asset conversion/extraction to Google Colab.
+  - Offload APK compilation to GitHub Actions (primary) or Google Colab (fallback).
 
 ---
 
-## 2. Target Device Baseline (Low-Tier Performance Floor)
-- **Reported Device**: Tecno Spark (2024), Android 13 (`Spark Go 2024` presumed per `TECH-1` — **pending `adb` verification**)
-- **Assumed Class Hardware (`[UNVERIFIED UNTIL ADB CHECK]`)**: Unisoc T606 (2x A75 + 6x A55 @ 1.6 GHz), Mali-G57 MP1, 3–4 GB RAM, 720x1612 display, Android 13 Go Edition.
+## 2. Verified Target Device Baseline (`TECNO BG6` — Spark Go 2024)
+- **ADB Device ID**: `109973341V002618` (`product:BG6-OP`, `model:TECNO_BG6`, `device:TECNO-BG6`)
+- **OS**: Android `13` (API `33`), **`ro.config.low_ram = true`** (Android Go Edition)
+- **SoC / CPU**: `Unisoc T606` (`ums9230`, `8` cores), primary ABI `arm64-v8a` (`armeabi-v7a` also supported)
+- **GPU**: `ARM Mali-G57` (`OpenGL ES 3.2 v1.r40p0`), hardware **ASTC** (`LDR`/`HDR`) + `ETC2` supported
+- **Display**:
+  - Landscape resolution: `1612 x 720` (`720 x 1612` physical portrait)
+  - Density: `320` dpi (`2.0x` scale -> **`48 dp = 96 px`**, **`56 dp = 112 px`**)
+  - Refresh Rate: Active `60.0 Hz` (`90.0 Hz` mode supported)
+  - Safe Area / Cutout: `80 px` (`40 dp`) punch-hole cutout (`Rect(312, 0 - 408, 80)` portrait -> sits along landscape side edge; HUD/buttons must respect cutout safe area)
+- **Memory**: `MemTotal = 3,861,584 kB (~3.68 GiB)`, `MemAvailable = 1,384,028 kB (~1.32 GiB)` idle
+- **Storage (`/data`)**: `11 GB` free of `53 GB`
 
 ### Starting Mobile Budgets (`[TEST]` — `TECH-2` & Decision Sheet Sec 12)
-| Subsystem | Low Preset Floor (Spark Go Class) | Optional High Preset (Later) | Measurement / Telemetry Source |
+| Subsystem | Low Preset Floor (`TECNO BG6`) | Optional High Preset (Later) | Measurement / Telemetry Source |
 | :--- | :--- | :--- | :--- |
 | **Renderer** | `gl_compatibility` (`ETC2/ASTC` VRAM compression, `MSAA = 0`) | Tested later | `project.godot` |
-| **Frame Rate** | `30 fps` default (`33.3 ms` frame budget) | `60 fps` toggle (`16.6 ms`) | `Performance.TIME_FPS`, `perf.csv` |
-| **Base Resolution** | `720p` (with base-res scaling option, e.g. `540p`/`720p`) | Native `720p` | Viewport / render scale setting |
+| **Frame Rate & Pacing** | `30 fps` default (`33.3 ms` budget); measure **avg, p95, and worst frame time** | `60 fps` toggle (`16.6 ms`) | `Performance.TIME_FPS`, `perf.csv` |
+| **Base Resolution** | `720p` (`1612x720` landscape) with render-scale option | Native `720p` | Viewport / scale toggle |
 | **Lighting & Shadows** | Baked/ambient lighting + fog; NO expensive real-time shadows; blob shadows | Tested later | Draw calls & GPU frame time |
 | **Active Zombies** | `6–10` concurrent active (`[TEST]`); halve skeleton anim updates beyond `~15 m` | `12–20` (`[TEST]`) | Gameplay profiler |
-| **Textures** | `<= 512 px`, ASTC/ETC2, `~250 MB` total texture pool ceiling | — | Import settings & VRAM |
-| **App RAM** | Target `<= ~800 MB` RSS/total on Android Go | — | `Performance.MEMORY_STATIC` + Android `dumpsys meminfo` |
+| **Textures** | `<= 512 px`, hardware ASTC/ETC2, `~250 MB` upper texture pool cap | — | Import settings & VRAM |
+| **App RAM (Android Go!)** | **Safety note**: `~800 MB` is near the `1.32 GiB` idle available RAM on `low_ram=true`; keep target footprint well below `400–500 MB` PSS to avoid Go LMK kills | — | `Performance.MEMORY_STATIC` + `adb shell dumpsys meminfo` |
 | **Gore / Ragdolls** | Max `~30` recycled blood decals; 3 swapped damage meshes; `4–6` active ragdolls max on kill | — | Pool caps |
-| **Touch Targets** | `>= 48 dp` minimum (`~56 dp` comfortable mobile buttons) | — | Android layout / DPI check |
-| **Thermal Check** | Measure frame time, memory, and device heat after `10 minutes` continuous play (`T8`) | — | Real phone run |
+| **Touch Targets & Cutout** | `>= 48 dp` (`96 px`) min; recommend `>= 56 dp` (`112 px`) buttons; keep `>= 80 px` cutout margin | — | Real phone touch test |
+| **Stability & Heat** | `10`-minute continuous session: FPS, p95/max ms, memory leak check, heat check, background/resume reset (`T8`) | — | Real phone run |
 
 ---
 
 ## 3. Task 002a Telemetry Requirements (Headless vs Device)
-- **Allowed Headless (`Godot --headless`)**: Scene load, autoload initialization, script compile errors, `InputEventScreenTouch`/`Drag` math, state transitions, physics collision & anti-tunneling, CSV file output plumbing.
-- **Must Measure on Real Phone**: Real FPS average, worst `1%` frame time, static/total memory, draw call count, thumb ergonomics (`50` swipe recognition rate), camera smoothness without jitter, and thermal stability.
+- **Allowed Headless (`Godot --headless`)**: Scene load, autoload initialization, script parse/compile errors, `InputEventScreenTouch`/`Drag` math, state transitions, physics collision & anti-tunneling, CSV file output plumbing.
+- **Must Measure on `TECNO BG6`**: Real `Mali-G57` Compatibility rendering, real FPS average + p95 + worst frame time (`33.3 ms` ref), static memory + Android `dumpsys meminfo`, draw calls, `50`-swipe ergonomics with simultaneous left-thumb steering, `80 px` cutout clearance, `10`-min thermal/memory stability, and background/resume input reset.
