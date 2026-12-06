@@ -1,0 +1,29 @@
+# Neighborhood Survival — Git Ignore Rules
+
+# Godot 4 generated caches & local user overrides
+Game/.godot/
+.godot/
+*.translation
+*.import.tmp
+*.tmp
+*.log
+override.cfg
+
+# Android / Build outputs & signing secrets (never commit keys or APKs)
+Builds/*
+!Builds/.gitkeep
+*.apk
+*.aab
+*.pck
+*.keystore
+*.jks
+*.key
+
+# Commercial-game reverse-engineering reference library (kept locally & on Drive only)
+Docs/
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
