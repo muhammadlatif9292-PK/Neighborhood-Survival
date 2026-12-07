@@ -1,12 +1,12 @@
 # TASK CARD: TASK_002A — Greybox Third-Person Controller & Touch Input
 
 - **Task ID**: `TASK_002A`
-- **Current State**: `SPECIFICATION`
+- **Current State**: `AWAITING_APPROVAL` (`SPECIFICATION`, `INDEPENDENT_AUDIT`, and `LOCAL_PREFLIGHT` complete; `HANDOFF_04` loaded in AI Studio & ready for Gemini 4 Neon Extra High pending Owner key/approval)
 - **Priority / Phase**: Milestone 01 / Phase 2 (`NEXT-2`)
 - **Source Revision / Commit**: Git repo initialized at `E:\NEIGHBORHOOD_SURVIVAL\` (`main` branch; starter project in `Game/`)
 - **Created Date**: `2026-12-06`
-- **Last Updated**: `2026-12-06`
-- **Owner Approval Required**: `YES` (Actions 1–2 repo/starter setup approved & executed; full Task 002a code implementation awaits Claude Spec -> DeepSeek Audit -> Owner `AWAITING_APPROVAL`)
+- **Last Updated**: `2026-12-07`
+- **Owner Approval Required**: `YES` (Actions 1–2 repo/starter setup approved & executed; Claude v2 Delta Spec + DeepSeek Audit + Coordinator Reconciliation complete; ready for Owner approval & Gemini 4 Neon API key/Pro session `IMPLEMENTATION`)
 
 ---
 
@@ -70,4 +70,6 @@ Establish the clean Godot 4.3 (`gl_compatibility`, GDScript) starter project in 
 | :--- | :--- | :--- | :--- | :--- |
 | `00` | `2026-12-06` | Claude (Pre-Studio) | `CLAUDE_PARTIAL_DRAFT_OBSERVATIONS.md` | `INCOMPLETE / FAILED_COMPILE` (Remote container only; no local files; superseded) |
 | `01` | `2026-12-06` | ChatGPT | `HANDOFF_01_CHATGPT_DESIGN_REVIEW.md` -> `RESPONSE_01_CHATGPT_DESIGN_REVIEW.md` | `REVIEW_COMPLETE` (Clean `Game/` start & Git repo approved/executed; CI + controller architecture passed to Claude Spec) |
-| `02` | `2026-12-06` | Claude (Prepared) | `HANDOFF_02_CLAUDE_SPECIFICATION.md` | `NOT_SENT_AWAITING_AUTHORIZATION` (Send after Claude quota resets at 22:50 PKT) |
+| `02` | `2026-12-06` -> `2026-12-07` | Claude (`Sonnet 5.5 Extra`) | `HANDOFF_02_CLAUDE_SPECIFICATION.md` + `HANDOFF_02_CLAUDE_SPEC_ALIGNMENT.md` -> `RESPONSE_02_CLAUDE_SPECIFICATION.md` | `SPECIFICATION_COMPLETE` (`ns_task002a_greybox.zip` verified `28/28` headless + Delta Spec `v2` captured) |
+| `03` | `2026-12-07` | DeepSeek (`DeepThink`) + Antigravity Coordinator | `HANDOFF_03_DEEPSEEK_AUDIT.md` -> `RESPONSE_03_DEEPSEEK_AUDIT.md` | `REVISE_SPEC -> RECONCILED` (Rejected `Specs/` & UI double-scaling; preserved `player.gd` router decoupling & Godot `-s` `root.get_node()` pattern -> `TASK_002A_AUDITED_SPEC.md`) |
+| `04` | `2026-12-07` | Gemini 4 Neon (`Extra High`) (Prepared) | `HANDOFF_04_GEMINI_IMPLEMENTATION.md` | `READY_FOR_IMPLEMENTATION` (AI Studio System Instructions & prompt prepared; awaiting Owner paid API key link or Pro Gemini tab handoff) |
