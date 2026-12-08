@@ -12,6 +12,7 @@ var _sun_light: DirectionalLight3D = null
 var _arena: Node3D = null
 var _player: Player = null
 var _camera_rig: CameraRig = null
+var _vault_sensor: VaultSensor = null
 
 var _touch_input: TouchInput = null
 var _router: GameplayRouter = null
@@ -74,6 +75,10 @@ func get_player() -> Player:
 
 func get_camera_rig() -> CameraRig:
 	return _camera_rig
+
+
+func get_vault_sensor() -> VaultSensor:
+	return _vault_sensor
 
 
 func get_touch_input() -> TouchInput:
@@ -173,6 +178,12 @@ func _ensure_hybrid_hierarchy() -> void:
 	if cam != null:
 		cam.current = true
 
+	_vault_sensor = _subviewport.get_node_or_null("VaultSensor") as VaultSensor
+	if _vault_sensor == null:
+		_vault_sensor = VaultSensor.new()
+		_vault_sensor.name = "VaultSensor"
+		_subviewport.add_child(_vault_sensor)
+
 	_touch_input = get_node_or_null("TouchInput") as TouchInput
 	if _touch_input == null:
 		_touch_input = TouchInput.new()
@@ -235,7 +246,18 @@ func _ensure_greybox_arena() -> void:
 	_add_static_box("CorridorWallEast", Vector3(corridor_x, wall_h * 0.5, -63.0), Vector3(wall_t, wall_h, 96.0), mat_corridor)
 	_add_static_box("CorridorWallEnd", Vector3(0.0, wall_h * 0.5, -111.5), Vector3(half_w * 2.0 + wall_t * 2.0, wall_h, wall_t), mat_corridor)
 
-	_add_static_box("LowVaultBox", Vector3(-6.0, 0.45, -4.0), Vector3(2.4, 0.9, 1.0), mat_vault)
+	var low_vault_box: StaticBody3D = _add_static_box("LowVaultBox", Vector3(-6.0, 0.45, -4.0), Vector3(2.4, 0.9, 1.0), mat_vault)
+	low_vault_box.collision_layer = VaultLayers.WORLD | VaultLayers.VAULTABLE
+	var low_vault_profile := VaultObstacleProfile.new()
+	low_vault_profile.profile_id = &"low_vault_box"
+	low_vault_profile.vaultable = true
+	low_vault_profile.top_height_m = 0.9
+	low_vault_profile.thickness_m = 1.0
+	low_vault_profile.max_approach_angle_deg = 25.0
+	var low_vault_obs := VaultObstacle.new()
+	low_vault_obs.name = "VaultObstacle"
+	low_vault_obs.profile = low_vault_profile
+	low_vault_box.add_child(low_vault_obs)
 
 	_add_static_box("SlideArchPostLeft", Vector3(4.0, 1.2, -5.0), Vector3(0.8, 2.4, 1.0), mat_arch)
 	_add_static_box("SlideArchPostRight", Vector3(8.4, 1.2, -5.0), Vector3(0.8, 2.4, 1.0), mat_arch)
@@ -283,8 +305,10 @@ func _make_mat(color: Color) -> StandardMaterial3D:
 
 
 func _wire_systems() -> void:
-	_router.bind(_touch_input, _player, _camera_rig)
+	_router.bind(_touch_input, _player, _camera_rig, _vault_sensor)
+	_router.set_arena_context(_subviewport)
 	_debug_overlay.bind(_safe_layout, _touch_input, _player, _camera_rig)
+	_debug_overlay.set_router(_router)
 	_swipe_test.bind(_touch_input, _safe_layout)
 
 	if not _debug_overlay.res_preset_changed.is_connected(Callable(self, "_on_res_preset_changed")):

@@ -477,11 +477,11 @@ func _run_tests() -> void:
 	)
 	tuning_vals["camera.debug_look_enabled"] = orig_debug_look
 
-	# 9. SafeAreaLayout & DebugOverlay: 8 buttons >= 96x96, non-overlapping in safe rect, RES presets, watermark
+	# 9. SafeAreaLayout & DebugOverlay: 9 buttons >= 96x96, non-overlapping in safe rect, RES presets, watermark
 	await _pump_process(2)
 	var btns: Array[Button] = overlay.call("get_buttons")
 	var safe_rect: Rect2 = safe_layout.call("get_safe_rect")
-	_check(btns.size() == 8, "44_debug_overlay_has_8_buttons", "count=%d" % btns.size())
+	_check(btns.size() == 9, "44_debug_overlay_has_9_buttons", "count=%d" % btns.size())
 
 	var all_min_96 := true
 	var all_inside_safe := true
@@ -504,7 +504,27 @@ func _run_tests() -> void:
 	_check(all_inside_safe and not any_overlap, "46_overlay_buttons_non_overlapping_inside_safe_rect")
 
 	var ov_ignore_rects: Array[Rect2] = overlay.call("get_ignore_rects")
-	_check(ov_ignore_rects.size() >= 8, "47_overlay_ignore_rects_populated", "count=%d" % ov_ignore_rects.size())
+	_check(ov_ignore_rects.size() >= 9, "47_overlay_ignore_rects_populated", "count=%d" % ov_ignore_rects.size())
+
+	var fight_btn: Button = overlay.call("get_button", "fight")
+	router.call("set_mode", PlayerScript.GameplayMode.EXPLORATION)
+	var locked_label: String = fight_btn.text if fight_btn != null else ""
+	router.call("set_mode", PlayerScript.GameplayMode.ESCAPE)
+	overlay.call("_update_button_labels")
+	var ready_label: String = fight_btn.text if fight_btn != null else ""
+	var fight_actions: Array[StringName] = []
+	var on_fight_req := func(act: StringName) -> void:
+		fight_actions.append(act)
+	overlay.connect("action_requested", on_fight_req)
+	if fight_btn != null:
+		fight_btn.pressed.emit()
+	overlay.disconnect("action_requested", on_fight_req)
+	router.call("set_mode", PlayerScript.GameplayMode.EXPLORATION)
+	_check(
+		fight_btn != null and locked_label.contains("LOCKED") and ready_label.contains("READY") and fight_actions.has(&"fight"),
+		"65_debug_overlay_fight_button_status_and_action",
+		"locked=%s ready=%s actions=%s" % [locked_label, ready_label, str(fight_actions)]
+	)
 
 	# Cycle RES preset button through all 4 heights [576 -> 432 -> 324 -> 720 -> 576]
 	var res_btn: Button = overlay.call("get_button", "res")

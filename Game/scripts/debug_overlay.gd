@@ -15,6 +15,7 @@ const BUTTON_DEFS := [
 	{ "key": "swipe", "label": "SWIPE" },
 	{ "key": "log", "label": "LOG" },
 	{ "key": "reload", "label": "RELOAD" },
+	{ "key": "fight", "label": "FIGHT" },
 ]
 
 var _safe_layout: SafeAreaLayout = null
@@ -22,6 +23,7 @@ var _owned_safe_layout: bool = false
 var _touch_input: TouchInput = null
 var _player: Player = null
 var _camera: CameraRig = null
+var _router: GameplayRouter = null
 var _build_info: BuildInfo = null
 
 var _stick_canvas: _StickRingCanvas = null
@@ -113,6 +115,11 @@ func notify_res_updated() -> void:
 		_safe_layout.recompute()
 
 
+func set_router(p_router: GameplayRouter) -> void:
+	_router = p_router
+	_update_button_labels()
+
+
 func get_safe_layout() -> SafeAreaLayout:
 	_ensure_safe_layout()
 	return _safe_layout
@@ -150,8 +157,9 @@ func get_ignore_rects() -> Array[Rect2]:
 			continue
 		var r := btn.get_global_rect()
 		if r.size.x < _last_btn_px or r.size.y < _last_btn_px:
-			var col := i % 4
-			var row := int(i / 4)
+			var cols := maxi(1, _grid.columns if _grid != null else 5)
+			var col := i % cols
+			var row := int(i / cols)
 			var pos := safe_rect.position + Vector2(float(col) * (_last_btn_px + _last_gap_px), float(row) * (_last_btn_px + _last_gap_px))
 			r = Rect2(pos, Vector2(_last_btn_px, _last_btn_px))
 		rects.append(r)
@@ -206,7 +214,7 @@ func _build_ui() -> void:
 
 	_grid = GridContainer.new()
 	_grid.name = "ButtonGrid"
-	_grid.columns = 4
+	_grid.columns = 5
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root_control.add_child(_grid)
 
@@ -285,8 +293,10 @@ func _apply_layout() -> void:
 	_grid.add_theme_constant_override("v_separation", int(ceil(gap_px)))
 	for btn in _button_order:
 		btn.custom_minimum_size = Vector2(btn_px, btn_px)
-	var grid_w := 4.0 * btn_px + 3.0 * gap_px
-	var grid_h := 2.0 * btn_px + gap_px
+	var cols := 5
+	var rows := maxi(1, int(ceil(float(_button_order.size()) / float(cols))))
+	var grid_w := float(cols) * btn_px + float(cols - 1) * gap_px
+	var grid_h := float(rows) * btn_px + float(rows - 1) * gap_px
 	_grid.size = Vector2(grid_w, grid_h)
 
 	var telemetry_w := maxf(320.0, minf(560.0, safe_rect.size.x - grid_w - gap_px))
@@ -323,6 +333,17 @@ func _update_button_labels() -> void:
 		var perf := _get_perf()
 		var active := perf != null and perf.has_method("is_logging") and bool(perf.call("is_logging"))
 		(_buttons["log"] as Button).text = "LOG\n%s" % ("ON" if active else "OFF")
+	if _buttons.has("fight"):
+		var f_status := _get_fight_status_label()
+		(_buttons["fight"] as Button).text = "FIGHT\n%s" % f_status
+
+
+func _get_fight_status_label() -> String:
+	if _router != null and _router.has_method("get_fight_debug_status"):
+		return str(_router.call("get_fight_debug_status"))
+	if _player != null and _player.get_gameplay_mode() == Player.GameplayMode.ESCAPE and not _player.is_vaulting() and not _player.is_staggered():
+		return "READY"
+	return "LOCKED"
 
 
 func _on_button_pressed(key: String) -> void:
@@ -404,7 +425,7 @@ func _refresh_telemetry() -> void:
 	var state_str := _player_state_name()
 	var cam_str := _camera_profile_name()
 	var la := _camera.get_look_ahead_offset() if _camera != null else Vector3.ZERO
-	_lbl_state_line.text = "Mode %s | State %s | Cam %s | LA (%.1f,%.1f)" % [mode_str, state_str, cam_str, la.x, la.z]
+	_lbl_state_line.text = "Mode %s | State %s | Fight %s | Cam %s | LA (%.1f,%.1f)" % [mode_str, state_str, _get_fight_status_label(), cam_str, la.x, la.z]
 
 	var dpi := _safe_layout.get_dpi() if _safe_layout != null else 320.0
 	var sc := _safe_layout.get_scale() if _safe_layout != null else 2.0

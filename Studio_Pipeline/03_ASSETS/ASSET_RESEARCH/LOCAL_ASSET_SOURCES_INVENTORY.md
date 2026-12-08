@@ -27,5 +27,15 @@
 ## 3. Sibling Local Reference Project (`E:\OPERATION_BIG_DADDY\`)
 - Verified Godot 4.3 Android export syntax example in `E:\OPERATION_BIG_DADDY\godot_project\export_presets.cfg` (`gradle_build/use_gradle_build=false`, `architectures/arm64-v8a=true`, `package/signed=true`), plus `docs/MASTER_TRACKER.md` and `colab_staging/` archives (separate project, reference pattern only).
 
-## 4. Portability Readiness Notes (`Asset_Library/`)
-- All future character/environment `.glb`/`.fbx` meshes, `.png` PBR sets (`Albedo`, `Normal`, `ORM`), and `48 kHz WAV` audio clips go into `Asset_Library/00_CLEARED_SOURCE/` using `1u = 1m`, `1.75 m` humanoid scale, `-Z` forward, `Mixamo`/`Humanoid` compatible bone naming before importing or converting into `Game/` (`Godot`), Unity, or Unreal.
+## 4. Portability Readiness Notes & Cloud/Cleared Inventory (Updated `2026-12-08`)
+- **`Asset_Library/00_CLEARED_SOURCE/` (`CC0_VERIFIED`, Tracked & Ready for Milestone 02+ Slot Swaps)**:
+  - **Temporary Rigged CC0 Humanoid + Animation Library (`AST-0007`)**: `Animations/Universal_Animation_Library_CC0/AnimationLibrary_Godot_Standard.gltf` + `.bin` (`1.83 m` `Mannequin` rigged mesh, `13,743 tris`, `46` Godot-standard loops/clips: `Idle_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Crouch_*`, `Jump_*`, `Roll`, `Fixing_Kneeling`, `Hit_Chest`, `Hit_Head`, `Death01`, `Punch_*`, `Pistol_*`).
+  - **Secondary CC0 Character (`AST-0008`)**: `Characters/Godot_Robot_CC0/3DGodotRobot.glb` (`1.74 m`, `6,072 tris`, `20` animations).
+  - **Roads & Props (`AST-0009`, `AST-0010`)**: `PolyHaven_Roads_CC0` (`asphalt_02`, `concrete_floor_02` 1k PNG triples) + `PolyHaven_Street_Props_CC0` (`concrete_road_barrier`, `concrete_road_barrier_02`, `Barrel_01`, `covered_car`).
+  - **Audio SFX (`AST-0011`)**: `Audio/CC0_Essential_SFX/` (`32` `.ogg`/`.wav` clips for footsteps, concrete impacts, whooshes, doors, HUD clicks + `CC0_Audio_LICENSE.txt` and per-pack Kenney `License.txt`).
+- **`Asset_Library/01_PRIVATE_PROTOTYPE/` (`.gitignore`d `PRIVATE_ONLY`, Synced from Google Drive `2026-12-08`)**:
+  - `JazzGame_Parkour_Lite.zip` (`18.7 MB`, `40` entries), `CoverFire_Combat_Lite.zip` (`26.3 MB`, `129` entries), `PowerSpider_Hero_Lite.zip` (`51.9 MB`, `237` entries), `Godot_Project_Skeleton.zip` (`1,663 B`: `attack_token_manager.gd`, `cover_snap_system.gd`).
+- **Google Drive Reference Docs Synced to `.gitignore`d `Docs/`**:
+  - `GODOT_MASTER_GAMEPLAY_MATH.md`, `ANIMATION_AND_FBX_MAP.md`, `FF_MOVEMENT_MATH.json`, `CoverFire_Mechanics.md`, `Sifu_Combat_Data.md`, `MASTER_ASSET_MANIFEST.md`, `README_CHARACTERS_AVATURN_MIXAMO.txt`, `README_ENVIRONMENT_CC0.txt`, `FREEFIRE_AUDIO_AND_MESHES_LOCATION.txt`.
+- **Local Horror Draft Mesh (`C:\Users\USER\Downloads\entity5.glb`, `AST-0017`)**: `1.25 MB`, `3` unrigged `Shroud_*` meshes (`QUARANTINED` pending rigging & clearance).
+- **Target Conventions (`Asset_Library/`)**: `1u = 1m`, `1.75–1.83 m` humanoid scale, `-Z` forward, `Mixamo`/`Humanoid` bone naming (`99_CONVERSION_PIPELINES/ENGINE_PORTABILITY_SPEC.md`).

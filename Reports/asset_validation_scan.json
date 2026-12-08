@@ -1,0 +1,304 @@
+{
+  "asset_root": "Asset_Library\\00_CLEARED_SOURCE",
+  "files": [
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [
+        "WAV sample rate 44100 Hz differs from target 48000 Hz"
+      ],
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "sample_width_bytes": 2,
+      "duration_s": 0.369,
+      "sha256": "672db5f3decc2c6de750ac8d8d9095f9868c37d64af2ae518d0377c915ead1bd",
+      "path": "Audio\\CC0_Essential_SFX\\whoosh\\Classic Swish 1.wav",
+      "type": "wav"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [
+        "WAV sample rate 44100 Hz differs from target 48000 Hz"
+      ],
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "sample_width_bytes": 2,
+      "duration_s": 0.339,
+      "sha256": "713cd3b0c389b5650e665aa359f061033fdeb329b7e1e23a5b231629b5b97c59",
+      "path": "Audio\\CC0_Essential_SFX\\whoosh\\Classic Swish 2.wav",
+      "type": "wav"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [
+        "WAV sample rate 44100 Hz differs from target 48000 Hz"
+      ],
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "sample_width_bytes": 2,
+      "duration_s": 0.502,
+      "sha256": "09e4e4a44828a35a93a549bcc202cceb4f888d11d5f7f2cb30bd516d7659059d",
+      "path": "Audio\\CC0_Essential_SFX\\whoosh\\Classic Swish 3.wav",
+      "type": "wav"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [
+        "WAV sample rate 44100 Hz differs from target 48000 Hz"
+      ],
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "sample_width_bytes": 2,
+      "duration_s": 0.611,
+      "sha256": "2eec2d3a4d74f1330707f164043f41fc6e34746d51946a1a6467a92449ca3d46",
+      "path": "Audio\\CC0_Essential_SFX\\whoosh\\Combo 1.wav",
+      "type": "wav"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [
+        "WAV sample rate 44100 Hz differs from target 48000 Hz"
+      ],
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "sample_width_bytes": 2,
+      "duration_s": 1.099,
+      "sha256": "4798cb7bc5b319962100e447207d7c5f5418f97d32487e49a09978aa8a5d1f2f",
+      "path": "Audio\\CC0_Essential_SFX\\whoosh\\Combo 2.wav",
+      "type": "wav"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [],
+      "mesh_count": 4,
+      "node_count": 30,
+      "vertex_count": 11848,
+      "triangle_count": 6072,
+      "material_count": 2,
+      "skin_count": 1,
+      "dimensions_m": [
+        1.671,
+        1.7384,
+        0.7303
+      ],
+      "animations": [
+        "Attack1",
+        "Crouch",
+        "Dive",
+        "Emote1",
+        "Emote2",
+        "Fall-loop",
+        "Fall2",
+        "GroundSlide",
+        "Hurt",
+        "Idle-loop",
+        "Jump",
+        "Jump2",
+        "Jump3",
+        "Kick",
+        "LongJump",
+        "Run-loop",
+        "Sprint-loop",
+        "T-pose",
+        "WallJump",
+        "WallSlide"
+      ],
+      "sha256": "8b98cd5d21899f361a7738bb4aabba9f2801c19fa66573eea960734c955f40f4",
+      "path": "Characters\\Godot_Robot_CC0\\3DGodotRobot.glb",
+      "type": "glb"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [],
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": false,
+      "sha256": "68f85c76965ea664d500839c7ffe28fc7f2ddd297db32323dd63976589316bd3",
+      "path": "Textures_Materials\\PolyHaven_Roads_CC0\\asphalt_02_albedo.png",
+      "type": "png"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [],
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": false,
+      "sha256": "b2069741070f0107c81d001eabfffd6d6644f249cd4ffdf52852e4b5e746a959",
+      "path": "Textures_Materials\\PolyHaven_Roads_CC0\\asphalt_02_normal.png",
+      "type": "png"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [],
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": false,
+      "sha256": "aa820bd79355a4b5a94e14915f275584080a071c45a218a13ca61c2840158300",
+      "path": "Textures_Materials\\PolyHaven_Roads_CC0\\asphalt_02_roughness.png",
+      "type": "png"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [],
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": false,
+      "sha256": "11d05474d61b47db27dcda8de7cdeb616328c6c0670ddd0837dcd57bd3132c52",
+      "path": "Textures_Materials\\PolyHaven_Roads_CC0\\concrete_floor_02_albedo.png",
+      "type": "png"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [
+        "PNG includes alpha channel (check transparent overdraw cost on Mali-G57)"
+      ],
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 16,
+      "has_alpha": true,
+      "sha256": "2899c1338a39369d33edc02effbfa4eb14c82b70c6efa2f13c6a0e088ee0c606",
+      "path": "Textures_Materials\\PolyHaven_Roads_CC0\\concrete_floor_02_normal.png",
+      "type": "png"
+    },
+    {
+      "valid": true,
+      "issues": [],
+      "warnings": [],
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 16,
+      "has_alpha": false,
+      "sha256": "cb7ad1a3e8fd0cb0f7b2dfcf4753faad055b0a665d772580dc0a2bee5dc0e797",
+      "path": "Textures_Materials\\PolyHaven_Roads_CC0\\concrete_floor_02_roughness.png",
+      "type": "png"
+    }
+  ],
+  "manifest": {
+    "valid": true,
+    "rows": [
+      {
+        "asset_id": "AST-0001",
+        "rights_status": "CLEARED",
+        "evidence": "builtin://godot-4.3-MIT",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0002",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Proprietary / Unverified",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0003",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Proprietary / Unverified",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0004",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Proprietary / Unverified",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0005",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Proprietary / Mod Licenses",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0006",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Proprietary",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0007",
+        "rights_status": "CC0_VERIFIED",
+        "evidence": "Asset_Library/00_CLEARED_SOURCE/_LICENSES/CC0_Universal_Animation_Library_LICENSE.txt",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0008",
+        "rights_status": "CC0_VERIFIED",
+        "evidence": "Asset_Library/00_CLEARED_SOURCE/_LICENSES/CC0_3D_Godot_Robot_LICENSE.txt",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0009",
+        "rights_status": "CC0_VERIFIED",
+        "evidence": "Asset_Library/00_CLEARED_SOURCE/_LICENSES/CC0_PolyHaven_LICENSE.txt",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0010",
+        "rights_status": "CC0_VERIFIED",
+        "evidence": "Asset_Library/00_CLEARED_SOURCE/_LICENSES/CC0_PolyHaven_LICENSE.txt",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0011",
+        "rights_status": "CC0_VERIFIED",
+        "evidence": "Asset_Library/00_CLEARED_SOURCE/_LICENSES/CC0_Audio_LICENSE.txt",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0012",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Proprietary",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0013",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Proprietary",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0014",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Proprietary",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0015",
+        "rights_status": "PRIVATE_ONLY",
+        "evidence": "Owner Prototype",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0016",
+        "rights_status": "QUARANTINED",
+        "evidence": "Unverified Origin",
+        "issues": []
+      },
+      {
+        "asset_id": "AST-0017",
+        "rights_status": "QUARANTINED",
+        "evidence": "Unverified / Draft",
+        "issues": []
+      }
+    ],
+    "issues": []
+  },
+  "summary": {
+    "total": 12,
+    "valid": 12,
+    "invalid": 0,
+    "warnings": 6
+  }
+}

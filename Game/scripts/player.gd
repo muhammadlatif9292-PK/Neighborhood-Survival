@@ -16,6 +16,13 @@ signal dodge_ended
 signal staggered(duration: float)
 signal stagger_ended
 signal action_rejected(action: int, reason: StringName)
+signal vault_started(plan_id: StringName)
+signal vault_completed(plan_id: StringName)
+signal vault_aborted(plan_id: StringName, reason: StringName)
+
+const _PHYSICS_HZ := 60.0
+const _VAULT_LANDING_NORMAL_MIN_Y := 0.7
+const _VAULT_DEFAULT_ALLOWED_MODES := "ESCAPE,EXPLORATION"
 
 const _PLAYER_DEFAULTS := {
 	"run_speed": 5.5,
@@ -40,6 +47,11 @@ const _PLAYER_DEFAULTS := {
 	"idle_speed_threshold": 0.3,
 	"sprint_enter_intent": 0.85,
 	"sprint_exit_intent": 0.75,
+}
+
+const _VAULT_DEFAULTS := {
+	"duration_s": 0.60,
+	"cooldown_s": 0.30,
 }
 
 const _MODE_DEFAULTS := {
@@ -87,6 +99,13 @@ var _jump_buffer_timer: float = 0.0
 var _just_jumped: bool = false
 
 var _is_vaulting: bool = false
+var _vault_plan: VaultPlan = null
+var _vault_start_pos: Vector3 = Vector3.ZERO
+var _vault_tick: int = 0
+var _vault_total_ticks: int = 0
+var _vault_cooldown_timer: float = 0.0
+var _vault_last_horiz_vel: Vector3 = Vector3.ZERO
+
 var _is_sliding: bool = false
 var _slide_timer: float = 0.0
 var _slide_cooldown_timer: float = 0.0
@@ -96,12 +115,13 @@ var _is_dodging: bool = false
 var _dodge_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
 var _dodge_dir: Vector3 = Vector3.RIGHT
+var _dodge_sign: int = 1
 
 var _is_staggering: bool = false
 var _stagger_timer: float = 0.0
-var _last_dodge_sign: int = 1
 
 var _visual_root: Node3D = null
+var _visual_body: MeshInstance3D = null
 var _visual_mat: StandardMaterial3D = null
 
 
@@ -110,6 +130,8 @@ func _ready() -> void:
 
 
 func set_gameplay_mode(mode: int) -> bool:
+	if _is_vaulting:
+		return false
 	if not GameplayMode.values().has(mode):
 		return false
 	if mode == _gameplay_mode:
@@ -164,12 +186,62 @@ func request_action(action: int) -> bool:
 			return false
 
 
+func begin_vault(plan: VaultPlan) -> bool:
+	if plan == null:
+		return false
+	if _is_vaulting or is_staggered():
+		return false
+	if _vault_cooldown_timer > 0.0:
+		return false
+	if not is_grounded():
+		return false
+	if (
+		_locomotion_state != LocomotionState.IDLE
+		and _locomotion_state != LocomotionState.MOVING
+		and _locomotion_state != LocomotionState.SPRINTING
+	):
+		return false
+	if not _is_vault_mode_allowed():
+		return false
+
+	if _is_sliding:
+		_end_slide()
+	if _is_dodging:
+		_end_dodge()
+
+	_jump_buffer_timer = 0.0
+	_coyote_timer = 0.0
+	_just_jumped = false
+
+	var dur_s := _get_vault_float("duration_s", 0.60)
+	_vault_total_ticks = maxi(1, roundi(dur_s * _PHYSICS_HZ))
+	_vault_tick = 0
+	_vault_plan = plan
+	_vault_start_pos = global_position if is_inside_tree() else position
+	_vault_last_horiz_vel = Vector3(velocity.x, 0.0, velocity.z)
+	_is_vaulting = true
+
+	var fwd := _flat_unit(plan.forward, Vector3.FORWARD)
+	rotation.y = atan2(-fwd.x, -fwd.z)
+
+	vault_started.emit(plan.plan_id)
+	return true
+
+
+func is_vaulting() -> bool:
+	return _is_vaulting
+
+
 func try_vault() -> bool:
-	return false
+	return _is_vaulting
 
 
 func set_movement_constraint(c: MovementConstraint) -> void:
 	_constraint = c
+
+
+func get_movement_constraint() -> MovementConstraint:
+	return _constraint
 
 
 func clear_movement_constraint() -> void:
@@ -180,6 +252,8 @@ func apply_stagger(duration: float = -1.0, impulse: Vector3 = Vector3.ZERO) -> b
 	var dur := duration if duration > 0.0 else _get_player_float("stagger_default", 0.5)
 	if dur <= 0.0:
 		return false
+	if _is_vaulting:
+		_abort_vault(&"STAGGERED")
 	if _is_sliding:
 		_end_slide()
 	if _is_dodging:
@@ -210,11 +284,14 @@ func get_locomotion_state() -> int:
 
 
 func get_horizontal_velocity() -> Vector3:
+	if _is_vaulting:
+		return _vault_last_horiz_vel
 	return Vector3(velocity.x, 0.0, velocity.z)
 
 
 func get_speed_xz() -> float:
-	return Vector2(velocity.x, velocity.z).length()
+	var hv := get_horizontal_velocity()
+	return Vector2(hv.x, hv.z).length()
 
 
 func is_grounded() -> bool:
@@ -224,6 +301,8 @@ func is_grounded() -> bool:
 
 
 func teleport(pos: Vector3, yaw: float = 0.0) -> void:
+	if _is_vaulting:
+		_abort_vault(&"TELEPORTED")
 	if is_inside_tree():
 		global_position = pos
 	else:
@@ -232,6 +311,8 @@ func teleport(pos: Vector3, yaw: float = 0.0) -> void:
 	velocity = Vector3.ZERO
 	_jump_buffer_timer = 0.0
 	_coyote_timer = 0.0
+	_vault_cooldown_timer = 0.0
+	_vault_last_horiz_vel = Vector3.ZERO
 	_sprint_latched = false
 	_just_jumped = false
 	if _is_sliding:
@@ -246,6 +327,14 @@ func teleport(pos: Vector3, yaw: float = 0.0) -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
+
+	if _is_vaulting:
+		_step_vault_motion(delta)
+		var grounded_vault := is_grounded()
+		_was_on_floor = grounded_vault
+		_resolve_locomotion_state(grounded_vault)
+		_step_visual_feedback(delta, grounded_vault)
+		return
 
 	var grounded_before := is_grounded()
 	if grounded_before and not _just_jumped:
@@ -285,58 +374,6 @@ func _physics_process(delta: float) -> void:
 	_step_visual_feedback(delta, grounded_after)
 
 
-func _ensure_visual_nodes() -> void:
-	if _visual_root == null:
-		_visual_root = get_node_or_null("PlayerVisual") as Node3D
-	if _visual_mat == null and _visual_root != null:
-		var body_mesh := _visual_root.get_node_or_null("BodyMesh") as MeshInstance3D
-		if body_mesh != null:
-			var existing := body_mesh.get_surface_override_material(0)
-			if existing is StandardMaterial3D:
-				_visual_mat = (existing as StandardMaterial3D).duplicate() as StandardMaterial3D
-			else:
-				_visual_mat = StandardMaterial3D.new()
-			body_mesh.set_surface_override_material(0, _visual_mat)
-
-
-func _step_visual_feedback(delta: float, grounded: bool) -> void:
-	_ensure_visual_nodes()
-	if _visual_root == null:
-		return
-
-	var target_scale := Vector3.ONE
-	var target_rot := Vector3.ZERO
-	var target_color := Color(0.26, 0.56, 0.86, 1.0)
-	var rate := 12.0
-
-	if _is_sliding:
-		target_scale = Vector3(1.18, 0.48, 1.18)
-		target_rot = Vector3(0.55, 0.0, 0.0)
-		target_color = Color(0.20, 0.88, 0.96, 1.0)
-		rate = 18.0
-	elif _is_dodging:
-		target_scale = Vector3(0.92, 0.90, 0.92)
-		target_rot = Vector3(0.0, 0.0, -0.32 * float(_last_dodge_sign))
-		target_color = Color(0.96, 0.72, 0.20, 1.0)
-		rate = 20.0
-	elif _is_staggering:
-		target_scale = Vector3(1.06, 0.86, 1.06)
-		target_rot = Vector3(-0.26, 0.0, 0.0)
-		target_color = Color(0.94, 0.25, 0.25, 1.0)
-		rate = 14.0
-	elif not grounded:
-		target_scale = Vector3(0.92, 1.12, 0.92)
-		target_rot = Vector3(-0.08, 0.0, 0.0)
-	elif _locomotion_state == LocomotionState.SPRINTING:
-		target_rot = Vector3(-0.14, 0.0, 0.0)
-
-	var alpha := clampf(1.0 - exp(-rate * maxf(delta, 0.0)), 0.0, 1.0)
-	_visual_root.scale = _visual_root.scale.lerp(target_scale, alpha)
-	_visual_root.rotation = _visual_root.rotation.lerp(target_rot, alpha)
-	if _visual_mat != null:
-		_visual_mat.albedo_color = _visual_mat.albedo_color.lerp(target_color, alpha)
-
-
 func _tick_timers(delta: float) -> void:
 	if _coyote_timer > 0.0:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
@@ -346,6 +383,8 @@ func _tick_timers(delta: float) -> void:
 		_slide_cooldown_timer = maxf(0.0, _slide_cooldown_timer - delta)
 	if _dodge_cooldown_timer > 0.0:
 		_dodge_cooldown_timer = maxf(0.0, _dodge_cooldown_timer - delta)
+	if _vault_cooldown_timer > 0.0:
+		_vault_cooldown_timer = maxf(0.0, _vault_cooldown_timer - delta)
 
 	if _is_staggering:
 		_stagger_timer -= delta
@@ -363,6 +402,79 @@ func _tick_timers(delta: float) -> void:
 		_dodge_timer -= delta
 		if _dodge_timer <= 0.0:
 			_end_dodge()
+
+
+func _step_vault_motion(delta: float) -> void:
+	if _vault_plan == null:
+		_abort_vault(&"INVALID_PLAN")
+		return
+
+	_vault_tick += 1
+	var t := clampf(float(_vault_tick) / float(maxi(1, _vault_total_ticks)), 0.0, 1.0)
+	var desired_xz_x := lerpf(_vault_start_pos.x, _vault_plan.end_pos.x, t)
+	var desired_xz_z := lerpf(_vault_start_pos.z, _vault_plan.end_pos.z, t)
+	var baseline := 0.5 * (_vault_start_pos.y + _vault_plan.end_pos.y)
+	var h := maxf(0.0, _vault_plan.apex_pos.y - baseline)
+	var desired_y := lerpf(_vault_start_pos.y, _vault_plan.end_pos.y, t) + 4.0 * h * t * (1.0 - t)
+	var desired := Vector3(desired_xz_x, desired_y, desired_xz_z)
+
+	var before_pos := global_position if is_inside_tree() else position
+	var motion := desired - before_pos
+
+	if is_inside_tree():
+		var col := move_and_collide(motion, false, 0.01, true, 4)
+		if col != null:
+			if _vault_tick >= _vault_total_ticks and col.get_normal().y > _VAULT_LANDING_NORMAL_MIN_Y:
+				var rem := col.get_remainder().slide(col.get_normal())
+				if rem.length_squared() > 0.000001:
+					move_and_collide(rem, false, 0.01, true, 4)
+			else:
+				_abort_vault(&"COLLIDED")
+				return
+	else:
+		position = desired
+
+	var after_pos := global_position if is_inside_tree() else position
+	var inv_dt := 1.0 / maxf(delta, 0.0001)
+	_vault_last_horiz_vel = Vector3(after_pos.x - before_pos.x, 0.0, after_pos.z - before_pos.z) * inv_dt
+	velocity = Vector3(_vault_last_horiz_vel.x, (after_pos.y - before_pos.y) * inv_dt, _vault_last_horiz_vel.z)
+
+	if _vault_tick >= _vault_total_ticks:
+		_complete_vault()
+
+
+func _complete_vault() -> void:
+	var plan := _vault_plan
+	var pid: StringName = plan.plan_id if plan != null else &""
+	var fwd := _flat_unit(plan.forward if plan != null else Vector3.FORWARD, Vector3.FORWARD)
+	var exit_speed := plan.speed_out_mps if plan != null else 0.0
+	if _constraint != null and _constraint.lock_heading:
+		exit_speed = clampf(exit_speed, 0.0, _constraint.forward_speed)
+
+	_is_vaulting = false
+	_vault_plan = null
+	_vault_tick = 0
+	_vault_total_ticks = 0
+	_vault_cooldown_timer = _get_vault_float("cooldown_s", 0.30)
+	_vault_last_horiz_vel = Vector3.ZERO
+
+	velocity = Vector3(fwd.x * exit_speed, 0.0, fwd.z * exit_speed)
+	if is_inside_tree():
+		apply_floor_snap()
+	vault_completed.emit(pid)
+
+
+func _abort_vault(reason: StringName) -> void:
+	if not _is_vaulting:
+		return
+	var pid: StringName = _vault_plan.plan_id if _vault_plan != null else &""
+	_is_vaulting = false
+	_vault_plan = null
+	_vault_tick = 0
+	_vault_total_ticks = 0
+	_vault_cooldown_timer = _get_vault_float("cooldown_s", 0.30)
+	_vault_last_horiz_vel = Vector3.ZERO
+	vault_aborted.emit(pid, reason)
 
 
 func _update_sprint_latch(intent: Vector2) -> void:
@@ -455,6 +567,8 @@ func _rotate_toward_dir(dir: Vector3, turn_rate: float, delta: float) -> void:
 
 
 func _apply_lateral_bounds() -> void:
+	if _is_vaulting:
+		return
 	if _constraint == null or not _constraint.use_lateral_bounds:
 		return
 	var lat := _flat_unit(_constraint.lateral_axis, Vector3.RIGHT)
@@ -503,6 +617,64 @@ func _resolve_locomotion_state(grounded: bool) -> void:
 		var old_state := _locomotion_state
 		_locomotion_state = next_state
 		locomotion_state_changed.emit(old_state, _locomotion_state)
+
+
+func _ensure_visual_nodes() -> void:
+	if _visual_root == null:
+		_visual_root = get_node_or_null("PlayerVisual") as Node3D
+	if _visual_mat == null and _visual_root != null:
+		var body_mesh := _visual_root.get_node_or_null("BodyMesh") as MeshInstance3D
+		if body_mesh != null:
+			_visual_body = body_mesh
+			var existing := body_mesh.get_surface_override_material(0)
+			if existing is StandardMaterial3D:
+				_visual_mat = (existing as StandardMaterial3D).duplicate() as StandardMaterial3D
+			else:
+				_visual_mat = StandardMaterial3D.new()
+			body_mesh.set_surface_override_material(0, _visual_mat)
+
+
+func _step_visual_feedback(delta: float, grounded: bool) -> void:
+	_ensure_visual_nodes()
+	if _visual_root == null:
+		return
+
+	var target_scale := Vector3.ONE
+	var target_rot := Vector3.ZERO
+	var target_color := Color(0.26, 0.56, 0.86, 1.0)
+	var rate := 12.0
+
+	if _is_staggering:
+		target_scale = Vector3(1.06, 0.86, 1.06)
+		target_rot = Vector3(-0.26, 0.0, 0.0)
+		target_color = Color(0.94, 0.25, 0.25, 1.0)
+		rate = 14.0
+	elif _is_vaulting:
+		target_scale = Vector3(1.04, 0.76, 1.04)
+		target_rot = Vector3(-0.42, 0.0, 0.0)
+		target_color = Color(0.35, 0.90, 0.48, 1.0)
+		rate = 20.0
+	elif _is_sliding:
+		target_scale = Vector3(1.18, 0.48, 1.18)
+		target_rot = Vector3(0.55, 0.0, 0.0)
+		target_color = Color(0.20, 0.88, 0.96, 1.0)
+		rate = 18.0
+	elif _is_dodging:
+		target_scale = Vector3(0.92, 0.90, 0.92)
+		target_rot = Vector3(0.0, 0.0, -0.32 * float(_dodge_sign))
+		target_color = Color(0.96, 0.72, 0.20, 1.0)
+		rate = 20.0
+	elif not grounded:
+		target_scale = Vector3(0.92, 1.12, 0.92)
+		target_rot = Vector3(-0.08, 0.0, 0.0)
+	elif _locomotion_state == LocomotionState.SPRINTING:
+		target_rot = Vector3(-0.14, 0.0, 0.0)
+
+	var alpha := clampf(1.0 - exp(-rate * maxf(delta, 0.0)), 0.0, 1.0)
+	_visual_root.scale = _visual_root.scale.lerp(target_scale, alpha)
+	_visual_root.rotation = _visual_root.rotation.lerp(target_rot, alpha)
+	if _visual_mat != null:
+		_visual_mat.albedo_color = _visual_mat.albedo_color.lerp(target_color, alpha)
 
 
 func _try_jump() -> bool:
@@ -586,13 +758,13 @@ func _try_dodge(dir_sign: int, action: int) -> bool:
 		action_rejected.emit(action, &"cooldown")
 		return false
 
+	_dodge_sign = 1 if dir_sign >= 0 else -1
 	if _constraint != null and _constraint.lock_heading:
 		_dodge_dir = _flat_unit(_constraint.lateral_axis, Vector3.RIGHT) * float(dir_sign)
 	else:
 		_dodge_dir = (Basis(Vector3.UP, _basis_yaw) * Vector3(float(dir_sign), 0.0, 0.0)).normalized()
 
 	_is_dodging = true
-	_last_dodge_sign = dir_sign
 	_dodge_timer = _get_player_float("dodge_duration", 0.28)
 	var dodge_spd := _get_player_float("dodge_speed", 9.0)
 	if _constraint != null and _constraint.lock_heading:
@@ -614,6 +786,16 @@ func _end_dodge() -> void:
 	_dodge_timer = 0.0
 	_dodge_cooldown_timer = _get_player_float("dodge_cooldown", 0.35)
 	dodge_ended.emit()
+
+
+func _is_vault_mode_allowed() -> bool:
+	var allowed_csv := _get_vault_str("allowed_modes", _VAULT_DEFAULT_ALLOWED_MODES)
+	var current_name := _mode_key(_gameplay_mode).to_upper()
+	var parts := allowed_csv.split(",", false)
+	for part in parts:
+		if part.strip_edges().to_upper() == current_name:
+			return true
+	return false
 
 
 func _flat_unit(v: Vector3, fallback: Vector3) -> Vector3:
@@ -642,6 +824,21 @@ func _get_player_float(field: String, fallback: float) -> float:
 	if tuning != null and tuning.has_method("get_float"):
 		return float(tuning.call("get_float", "player." + field, def_val))
 	return def_val
+
+
+func _get_vault_float(field: String, fallback: float) -> float:
+	var def_val := float(_VAULT_DEFAULTS.get(field, fallback))
+	var tuning := _get_tuning()
+	if tuning != null and tuning.has_method("get_float"):
+		return float(tuning.call("get_float", "vault." + field, def_val))
+	return def_val
+
+
+func _get_vault_str(field: String, fallback: String) -> String:
+	var tuning := _get_tuning()
+	if tuning != null and tuning.has_method("get_str"):
+		return str(tuning.call("get_str", "vault." + field, fallback))
+	return fallback
 
 
 func _get_mode_float(field: String, fallback: float) -> float:
