@@ -1,0 +1,233 @@
+extends SceneTree
+
+const TuningScript := preload("res://scripts/tuning.gd")
+
+const REQUIRED_PLAYER_KEYS := [
+	"player.run_speed",
+	"player.sprint_speed",
+	"player.accel",
+	"player.decel",
+	"player.air_accel",
+	"player.turn_rate",
+	"player.jump_velocity",
+	"player.gravity",
+	"player.coyote_time",
+	"player.jump_buffer_time",
+	"player.slide_speed",
+	"player.slide_duration",
+	"player.slide_cooldown",
+	"player.slide_min_speed",
+	"player.dodge_speed",
+	"player.dodge_duration",
+	"player.dodge_cooldown",
+	"player.stagger_default",
+	"player.stagger_drag",
+	"player.idle_speed_threshold",
+	"player.sprint_enter_intent",
+	"player.sprint_exit_intent",
+]
+
+const REQUIRED_TOUCH_KEYS := [
+	"touch.deadzone_px",
+	"touch.max_radius_px",
+	"touch.swipe_min_distance_px",
+	"touch.swipe_max_duration_s",
+	"touch.swipe_max_angle_deg",
+	"touch.swipe_cooldown_s",
+	"touch.look_channel_enabled",
+]
+
+const CAMERA_PROFILES := ["exploration", "escape", "combat", "horror"]
+
+const CAMERA_PROFILE_FIELDS := [
+	"distance",
+	"height",
+	"shoulder_offset",
+	"pitch_deg",
+	"pitch_min_deg",
+	"pitch_max_deg",
+	"fov",
+	"follow_rate",
+	"yaw_rate",
+	"yaw_mode",
+	"look_ahead_distance",
+	"look_ahead_speed_ref",
+	"look_ahead_rate",
+	"blend_time",
+]
+
+const MODE_NAMES := ["exploration", "escape", "combat", "horror"]
+
+const MODE_FIELDS := [
+	"speed_mult",
+	"sprint_enabled",
+	"jump_enabled",
+	"slide_enabled",
+	"dodge_enabled",
+]
+
+const REQUIRED_OTHER_KEYS := [
+	"camera.debug_look_enabled",
+	"escape.forward_speed",
+	"escape.lateral_speed",
+	"escape.half_width",
+	"ui.min_touch_dp",
+	"ui.cutout_margin_dp",
+	"ui.fallback_dpi",
+	"ui.watermark_alpha",
+	"perf.frame_budget_ms",
+	"perf.test_duration_s",
+	"perf.hitch_ms",
+	"system.default_res_height",
+]
+
+var _passed: int = 0
+var _failed: int = 0
+
+
+func _initialize() -> void:
+	call_deferred("_run_tests")
+
+
+func _check(cond: bool, label: String, detail: String = "") -> void:
+	if cond:
+		_passed += 1
+		print("PASS: %s" % label)
+	else:
+		_failed += 1
+		if detail.is_empty():
+			print("FAIL: %s" % label)
+		else:
+			print("FAIL: %s (%s)" % [label, detail])
+
+
+func _run_tests() -> void:
+	await process_frame
+
+	var tuning: Node = root.get_node_or_null("Tuning")
+	_check(tuning != null, "autoload_tuning_present")
+	if tuning == null:
+		_finish()
+		return
+
+	var is_loaded: bool = bool(tuning.get("loaded"))
+	var schema_ver: int = int(tuning.get("schema_version"))
+	var sha_str: String = str(tuning.get("last_sha256"))
+	var issues: PackedStringArray = tuning.call("validate")
+
+	_check(is_loaded, "tuning_loaded_from_file", "loaded=%s issues=%s" % [str(is_loaded), str(issues)])
+	_check(schema_ver == 2, "tuning_schema_version_is_2", "got=%d" % schema_ver)
+	_check(issues.is_empty(), "tuning_validate_zero_issues", "issues=%s" % str(issues))
+	_check(sha_str.length() == 64, "tuning_sha256_recorded", "len=%d" % sha_str.length())
+
+	var all_keys: Array[String] = []
+	for k in REQUIRED_PLAYER_KEYS:
+		all_keys.append(k)
+	for k in REQUIRED_TOUCH_KEYS:
+		all_keys.append(k)
+	for k in REQUIRED_OTHER_KEYS:
+		all_keys.append(k)
+	for prof in CAMERA_PROFILES:
+		for field in CAMERA_PROFILE_FIELDS:
+			all_keys.append("camera.profiles.%s.%s" % [prof, field])
+	for m in MODE_NAMES:
+		for field in MODE_FIELDS:
+			all_keys.append("modes.%s.%s" % [m, field])
+
+	var missing_keys: PackedStringArray = PackedStringArray()
+	var missing_sources: PackedStringArray = PackedStringArray()
+	var missing_units: PackedStringArray = PackedStringArray()
+
+	for key in all_keys:
+		var exists: bool = bool(tuning.call("has_key", key))
+		if not exists:
+			missing_keys.append(key)
+			continue
+		var src: String = str(tuning.call("source_of", key)).strip_edges()
+		var unit: String = str(tuning.call("unit_of", key)).strip_edges()
+		if src.is_empty():
+			missing_sources.append(key)
+		if unit.is_empty():
+			missing_units.append(key)
+
+	_check(missing_keys.is_empty(), "all_required_schema_keys_present", "missing=%s" % str(missing_keys))
+	_check(missing_sources.is_empty(), "all_required_keys_have_non_empty_source", "missing=%s" % str(missing_sources))
+	_check(missing_units.is_empty(), "all_required_keys_have_non_empty_unit", "missing=%s" % str(missing_units))
+
+	var snap: Dictionary = tuning.call("snapshot")
+	_check(snap.size() >= all_keys.size(), "snapshot_contains_all_flattened_keys", "snap=%d expected>=%d" % [snap.size(), all_keys.size()])
+
+	_check(is_equal_approx(float(tuning.call("get_float", "player.run_speed", 0.0)), 5.5), "value_player_run_speed_5_5")
+	_check(is_equal_approx(float(tuning.call("get_float", "escape.half_width", 0.0)), 7.0), "value_escape_half_width_7_0")
+	_check(int(tuning.call("get_int", "system.default_res_height", 0)) == 576, "value_system_default_res_height_576")
+	_check(not bool(tuning.call("get_bool", "modes.horror.sprint_enabled", true)), "value_horror_sprint_disabled")
+	_check(str(tuning.call("get_str", "camera.profiles.escape.yaw_mode", "")) == "FIXED", "value_escape_yaw_mode_fixed")
+	_check(is_equal_approx(float(tuning.call("get_float", "camera.profiles.escape.look_ahead_distance", 0.0)), 4.0), "value_escape_look_ahead_4_0")
+	_check(not bool(tuning.call("get_bool", "touch.look_channel_enabled", true)), "value_touch_look_channel_false")
+	_check(not bool(tuning.call("get_bool", "camera.debug_look_enabled", true)), "value_camera_debug_look_false")
+
+	var esc_dict: Dictionary = tuning.call("get_dict", "camera.profiles.escape", {})
+	_check(esc_dict.has("fov") and is_equal_approx(float(esc_dict["fov"]), 75.0), "get_dict_camera_profile_escape_fov_75")
+
+	_test_legacy_and_recovery_on_temp_instance()
+	_finish()
+
+
+func _test_legacy_and_recovery_on_temp_instance() -> void:
+	var temp: Node = TuningScript.new()
+	_check(not bool(temp.get("loaded")), "temp_tuning_starts_unloaded_with_defaults")
+	_check(is_equal_approx(float(temp.call("get_float", "player.run_speed", -1.0)), 5.5), "temp_tuning_defaults_run_speed_5_5")
+	_check(int(temp.call("get_int", "system.default_res_height", -1)) == 576, "temp_tuning_defaults_res_576")
+
+	var legacy_dist: float = float(temp.call("get_float", "camera.exploration.distance", -1.0))
+	_check(is_equal_approx(legacy_dist, 5.0), "legacy_flat_camera_key_fallback_reads_profile", "got=%.2f" % legacy_dist)
+	var legacy_has: bool = bool(temp.call("has_key", "camera.escape.fov"))
+	_check(legacy_has, "legacy_flat_camera_has_key_true")
+
+	var legacy_root := {
+		"schema_version": 2,
+		"camera": {
+			"exploration": {
+				"distance": {
+					"value": 6.5,
+					"min": 1.0,
+					"max": 15.0,
+					"unit": "m",
+					"source": "LEGACY_TEST",
+					"status": "TEST",
+				}
+			}
+		}
+	}
+	var out_vals: Dictionary = {}
+	var out_meta: Dictionary = {}
+	var flat_issues := PackedStringArray()
+	temp.call("_flatten_root", legacy_root, out_vals, out_meta, flat_issues)
+	_check(
+		out_vals.has("camera.profiles.exploration.distance") and is_equal_approx(float(out_vals["camera.profiles.exploration.distance"]), 6.5),
+		"legacy_flat_camera_section_flattens_to_profiles"
+	)
+
+	var invalid_vals: Dictionary = {
+		"player.run_speed": -10.0,
+		"player.sprint_enter_intent": 0.6,
+		"player.sprint_exit_intent": 0.8,
+		"camera.profiles.escape.yaw_mode": "INVALID_MODE",
+		"touch.look_channel_enabled": "not_a_bool",
+	}
+	var invalid_meta: Dictionary = {}
+	var val_issues := PackedStringArray()
+	temp.call("_validate_parsed", invalid_vals, invalid_meta, val_issues)
+	_check(val_issues.size() >= 4, "invalid_values_rejected_by_validator", "issues=%s" % str(val_issues))
+
+	var sim_issues := PackedStringArray(["json_parse_error:line_1:unexpected_token"])
+	var ok_after_err: bool = bool(temp.call("_finalize_reload", sim_issues))
+	_check(not ok_after_err and not bool(temp.get("loaded")), "invalid_json_recovery_marks_unloaded")
+	_check(is_equal_approx(float(temp.call("get_float", "player.jump_velocity", -1.0)), 6.2), "invalid_json_recovery_preserves_in_code_defaults")
+	temp.free()
+
+
+func _finish() -> void:
+	var total := _passed + _failed
+	print("TUNING_SCHEMA_TEST SUMMARY: %d/%d passed (%d failed)" % [_passed, total, _failed])
+	quit(0 if _failed == 0 else 1)
