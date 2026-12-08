@@ -76,6 +76,8 @@ func start_test(total_trials: int = DEFAULT_TRIALS) -> void:
 	_running = true
 	_trial_start_ms = Time.get_ticks_msec()
 	_last_summary = {}
+	if _touch_input != null and _touch_input.has_method("set_swipe_override"):
+		_touch_input.set_swipe_override(true)
 
 	_close_csv()
 	_csv_file = FileAccess.open(CSV_PATH, FileAccess.WRITE)
@@ -151,6 +153,8 @@ func _on_swipe(direction: Vector2i) -> void:
 
 func _finish_test(aborted: bool) -> void:
 	_running = false
+	if _touch_input != null and _touch_input.has_method("set_swipe_override"):
+		_touch_input.set_swipe_override(false)
 	_close_csv()
 
 	var completed := _trial_index

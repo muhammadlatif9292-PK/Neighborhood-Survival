@@ -10,7 +10,9 @@ signal touches_cleared
 const _DEFAULT_VIEWPORT_WIDTH := 1612.0
 const _FALLBACK_DPI_DEFAULT := 320.0
 
-var look_channel_enabled: bool = false
+var look_channel_enabled: bool = true
+var escape_swipes_enabled: bool = false
+var _swipe_override: bool = false
 
 var _ignore_rects: Array[Rect2] = []
 var _ignored_touch_ids: Dictionary = {}
@@ -121,7 +123,7 @@ func _handle_screen_touch(ev: InputEventScreenTouch, t_ms: int) -> void:
 				_right_last = pos
 				_right_start_ms = t_ms
 				_right_consumed = false
-				_right_is_look = false
+				_right_is_look = (not is_escape_swipes_active()) and look_channel_enabled
 	else:
 		if _ignored_touch_ids.has(idx):
 			_ignored_touch_ids.erase(idx)
@@ -131,7 +133,7 @@ func _handle_screen_touch(ev: InputEventScreenTouch, t_ms: int) -> void:
 			_touch_intent = Vector2.ZERO
 			_refresh_move_intent()
 		elif idx == _right_id:
-			if not _right_consumed and not _right_is_look:
+			if is_escape_swipes_active() and not _right_consumed and not _right_is_look:
 				_try_evaluate_swipe(pos - _right_start, t_ms)
 			_right_id = -1
 			_right_consumed = false
@@ -152,9 +154,10 @@ func _handle_screen_drag(ev: InputEventScreenDrag, t_ms: int) -> void:
 		_right_last = pos
 		if _right_consumed:
 			return
-		if _right_is_look:
+		if (not is_escape_swipes_active()) or _right_is_look:
+			_right_is_look = true
 			if look_channel_enabled and step_delta.length_squared() > 0.0:
-				camera_look.emit(step_delta)
+				_emit_camera_look_step(step_delta)
 			return
 
 		var max_dur_ms := int(round(_get_touch_float("swipe_max_duration_s", 0.35) * 1000.0))
@@ -162,10 +165,40 @@ func _handle_screen_drag(ev: InputEventScreenDrag, t_ms: int) -> void:
 		if elapsed_ms > max_dur_ms:
 			_right_is_look = true
 			if look_channel_enabled and step_delta.length_squared() > 0.0:
-				camera_look.emit(step_delta)
+				_emit_camera_look_step(step_delta)
 			return
 
 		_try_evaluate_swipe(pos - _right_start, t_ms)
+
+
+func set_escape_swipes_enabled(enabled: bool) -> void:
+	escape_swipes_enabled = enabled
+
+
+func set_swipe_override(active: bool) -> void:
+	_swipe_override = active
+
+
+func is_escape_swipes_active() -> bool:
+	return escape_swipes_enabled or _swipe_override
+
+
+func get_left_stick_state() -> Dictionary:
+	return {
+		"active": _left_id != -1,
+		"origin": _left_origin,
+		"current": _left_current,
+		"intent": _touch_intent,
+	}
+
+
+func _emit_camera_look_step(step_delta: Vector2) -> void:
+	var scale := maxf(_get_dpi_scale(), 0.01)
+	var sens_x := _get_touch_float("look_sensitivity_x", 0.22)
+	var sens_y := _get_touch_float("look_sensitivity_y", 0.16)
+	# Dragging upward (negative screen Y) maps to positive pitch delta (aim up).
+	var delta_deg := Vector2((step_delta.x / scale) * sens_x, (-step_delta.y / scale) * sens_y)
+	camera_look.emit(delta_deg)
 
 
 func _update_left_stick() -> void:
@@ -183,6 +216,8 @@ func _update_left_stick() -> void:
 
 
 func _try_evaluate_swipe(total: Vector2, t_ms: int) -> bool:
+	if not is_escape_swipes_active():
+		return false
 	var scale := _get_dpi_scale()
 	var min_dist := _get_touch_float("swipe_min_distance_px", 52.0) * scale
 	var max_dur_ms := int(round(_get_touch_float("swipe_max_duration_s", 0.35) * 1000.0))
@@ -309,7 +344,8 @@ func _get_dpi_scale() -> float:
 func _sync_from_tuning() -> void:
 	var tuning := _get_tuning()
 	if tuning != null and tuning.has_method("get_bool"):
-		look_channel_enabled = bool(tuning.call("get_bool", "touch.look_channel_enabled", false))
+		var tuned_look := bool(tuning.call("get_bool", "touch.look_channel_enabled", true))
+		look_channel_enabled = tuned_look if not escape_swipes_enabled else false
 
 
 func _on_tuning_reloaded(_ok: bool) -> void:

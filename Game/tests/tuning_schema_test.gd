@@ -35,6 +35,8 @@ const REQUIRED_TOUCH_KEYS := [
 	"touch.swipe_max_angle_deg",
 	"touch.swipe_cooldown_s",
 	"touch.look_channel_enabled",
+	"touch.look_sensitivity_x",
+	"touch.look_sensitivity_y",
 ]
 
 const CAMERA_PROFILES := ["exploration", "escape", "combat", "horror"]
@@ -220,9 +222,12 @@ func _run_tests() -> void:
 	_check(int(tuning.call("get_int", "system.default_res_height", 0)) == 576, "value_system_default_res_height_576")
 	_check(not bool(tuning.call("get_bool", "modes.horror.sprint_enabled", true)), "value_horror_sprint_disabled")
 	_check(str(tuning.call("get_str", "camera.profiles.escape.yaw_mode", "")) == "FIXED", "value_escape_yaw_mode_fixed")
+	_check(str(tuning.call("get_str", "camera.profiles.exploration.yaw_mode", "")) == "MANUAL", "value_exploration_yaw_mode_manual")
+	_check(str(tuning.call("get_str", "camera.profiles.combat.yaw_mode", "")) == "MANUAL", "value_combat_yaw_mode_manual")
+	_check(str(tuning.call("get_str", "camera.profiles.horror.yaw_mode", "")) == "MANUAL", "value_horror_yaw_mode_manual")
 	_check(is_equal_approx(float(tuning.call("get_float", "camera.profiles.escape.look_ahead_distance", 0.0)), 4.0), "value_escape_look_ahead_4_0")
-	_check(not bool(tuning.call("get_bool", "touch.look_channel_enabled", true)), "value_touch_look_channel_false")
-	_check(not bool(tuning.call("get_bool", "camera.debug_look_enabled", true)), "value_camera_debug_look_false")
+	_check(bool(tuning.call("get_bool", "touch.look_channel_enabled", false)), "value_touch_look_channel_true")
+	_check(bool(tuning.call("get_bool", "camera.debug_look_enabled", false)), "value_camera_debug_look_true")
 
 	var esc_dict: Dictionary = tuning.call("get_dict", "camera.profiles.escape", {})
 	_check(esc_dict.has("fov") and is_equal_approx(float(esc_dict["fov"]), 75.0), "get_dict_camera_profile_escape_fov_75")

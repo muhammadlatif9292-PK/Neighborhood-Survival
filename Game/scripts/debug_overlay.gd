@@ -24,6 +24,8 @@ var _player: Player = null
 var _camera: CameraRig = null
 var _build_info: BuildInfo = null
 
+var _stick_canvas: _StickRingCanvas = null
+var _stick_was_active: bool = false
 var _root_control: Control = null
 var _grid: GridContainer = null
 var _buttons: Dictionary = {}
@@ -60,10 +62,31 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_stick_indicator()
 	_telemetry_accum_s += delta
 	if _telemetry_accum_s >= 0.2:
 		_telemetry_accum_s = 0.0
 		_refresh_telemetry()
+
+
+func _update_stick_indicator() -> void:
+	if _stick_canvas == null or _touch_input == null:
+		return
+	var st: Dictionary = _touch_input.get_left_stick_state()
+	var active := bool(st.get("active", false))
+	if not active and not _stick_was_active:
+		return
+	_stick_was_active = active
+	_stick_canvas.active = active
+	_stick_canvas.origin = st.get("origin", Vector2.ZERO)
+	_stick_canvas.current = st.get("current", Vector2.ZERO)
+	var tuning := _get_tuning()
+	var radius_dp := 90.0
+	if tuning != null and tuning.has_method("get_float"):
+		radius_dp = float(tuning.call("get_float", "touch.max_radius_px", 90.0))
+	var dpi_scale := _safe_layout.get_scale() if _safe_layout != null else 1.0
+	_stick_canvas.max_radius = maxf(30.0, radius_dp * maxf(dpi_scale, 0.5))
+	_stick_canvas.queue_redraw()
 
 
 func bind(p_safe_layout: SafeAreaLayout, p_touch_input: TouchInput, p_player: Player, p_camera: CameraRig) -> void:
@@ -169,6 +192,12 @@ func _sync_initial_presets() -> void:
 func _build_ui() -> void:
 	if _root_control != null:
 		return
+
+	_stick_canvas = _StickRingCanvas.new()
+	_stick_canvas.name = "LeftStickIndicator"
+	_stick_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stick_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_stick_canvas)
 
 	_root_control = Control.new()
 	_root_control.name = "SafeRoot"
@@ -438,3 +467,18 @@ func _get_ui_float(field: String, fallback: float) -> float:
 	if tuning != null and tuning.has_method("get_float"):
 		return float(tuning.call("get_float", "ui." + field, fallback))
 	return fallback
+
+
+class _StickRingCanvas extends Control:
+	var active: bool = false
+	var origin: Vector2 = Vector2.ZERO
+	var current: Vector2 = Vector2.ZERO
+	var max_radius: float = 90.0
+
+	func _draw() -> void:
+		if not active:
+			return
+		draw_arc(origin, max_radius, 0.0, TAU, 32, Color(0.85, 0.92, 1.0, 0.35), 2.5)
+		var delta := current - origin
+		var clamped := origin + delta.limit_length(max_radius)
+		draw_circle(clamped, 26.0, Color(0.85, 0.95, 1.0, 0.45))

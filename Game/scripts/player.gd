@@ -99,6 +99,14 @@ var _dodge_dir: Vector3 = Vector3.RIGHT
 
 var _is_staggering: bool = false
 var _stagger_timer: float = 0.0
+var _last_dodge_sign: int = 1
+
+var _visual_root: Node3D = null
+var _visual_mat: StandardMaterial3D = null
+
+
+func _ready() -> void:
+	_ensure_visual_nodes()
 
 
 func set_gameplay_mode(mode: int) -> bool:
@@ -274,6 +282,59 @@ func _physics_process(delta: float) -> void:
 	_was_on_floor = grounded_after
 
 	_resolve_locomotion_state(grounded_after)
+	_step_visual_feedback(delta, grounded_after)
+
+
+func _ensure_visual_nodes() -> void:
+	if _visual_root == null:
+		_visual_root = get_node_or_null("PlayerVisual") as Node3D
+	if _visual_mat == null and _visual_root != null:
+		var body_mesh := _visual_root.get_node_or_null("BodyMesh") as MeshInstance3D
+		if body_mesh != null:
+			var existing := body_mesh.get_surface_override_material(0)
+			if existing is StandardMaterial3D:
+				_visual_mat = (existing as StandardMaterial3D).duplicate() as StandardMaterial3D
+			else:
+				_visual_mat = StandardMaterial3D.new()
+			body_mesh.set_surface_override_material(0, _visual_mat)
+
+
+func _step_visual_feedback(delta: float, grounded: bool) -> void:
+	_ensure_visual_nodes()
+	if _visual_root == null:
+		return
+
+	var target_scale := Vector3.ONE
+	var target_rot := Vector3.ZERO
+	var target_color := Color(0.26, 0.56, 0.86, 1.0)
+	var rate := 12.0
+
+	if _is_sliding:
+		target_scale = Vector3(1.18, 0.48, 1.18)
+		target_rot = Vector3(0.55, 0.0, 0.0)
+		target_color = Color(0.20, 0.88, 0.96, 1.0)
+		rate = 18.0
+	elif _is_dodging:
+		target_scale = Vector3(0.92, 0.90, 0.92)
+		target_rot = Vector3(0.0, 0.0, -0.32 * float(_last_dodge_sign))
+		target_color = Color(0.96, 0.72, 0.20, 1.0)
+		rate = 20.0
+	elif _is_staggering:
+		target_scale = Vector3(1.06, 0.86, 1.06)
+		target_rot = Vector3(-0.26, 0.0, 0.0)
+		target_color = Color(0.94, 0.25, 0.25, 1.0)
+		rate = 14.0
+	elif not grounded:
+		target_scale = Vector3(0.92, 1.12, 0.92)
+		target_rot = Vector3(-0.08, 0.0, 0.0)
+	elif _locomotion_state == LocomotionState.SPRINTING:
+		target_rot = Vector3(-0.14, 0.0, 0.0)
+
+	var alpha := clampf(1.0 - exp(-rate * maxf(delta, 0.0)), 0.0, 1.0)
+	_visual_root.scale = _visual_root.scale.lerp(target_scale, alpha)
+	_visual_root.rotation = _visual_root.rotation.lerp(target_rot, alpha)
+	if _visual_mat != null:
+		_visual_mat.albedo_color = _visual_mat.albedo_color.lerp(target_color, alpha)
 
 
 func _tick_timers(delta: float) -> void:
@@ -531,6 +592,7 @@ func _try_dodge(dir_sign: int, action: int) -> bool:
 		_dodge_dir = (Basis(Vector3.UP, _basis_yaw) * Vector3(float(dir_sign), 0.0, 0.0)).normalized()
 
 	_is_dodging = true
+	_last_dodge_sign = dir_sign
 	_dodge_timer = _get_player_float("dodge_duration", 0.28)
 	var dodge_spd := _get_player_float("dodge_speed", 9.0)
 	if _constraint != null and _constraint.lock_heading:
