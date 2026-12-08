@@ -62,6 +62,9 @@ func _run_all() -> void:
 	_test_s8_3_deactivate_emits_zero_strikes()
 	_test_s8_3_deterministic_golden_trace()
 
+	# Batch D2: S8.0 D2 sole-caller + S8.1 5-vector safety & adapter + S8.4 damage determinism.
+	await _run_d2_tests()
+
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(
 		"S8.3.8_zero_orphans_after_cleanup",
@@ -70,7 +73,7 @@ func _run_all() -> void:
 	)
 
 	var total: int = _passed + _failed
-	print("TEST_COMBAT_LOOP_D1 SUMMARY: %d/%d passed (%d failed)" % [_passed, total, _failed])
+	print("TEST_COMBAT_LOOP_D2 SUMMARY: %d/%d passed (%d failed)" % [_passed, total, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -250,6 +253,9 @@ func _test_s8_0_static_scans() -> void:
 		"res://scripts/combat/combat_tuning.gd",
 		"res://scripts/combat/dummy_threat_agent.gd",
 		"res://scripts/combat/combat_dummy.gd",
+		"res://scripts/combat/combat_strike_request.gd",
+		"res://scripts/combat/combat_hit_check.gd",
+		"res://scripts/combat/fight_eligibility_adapter.gd",
 		"res://scenes/combat_dummy.tscn",
 		"res://tests/test_combat_loop.gd",
 	]
@@ -1032,3 +1038,529 @@ func _test_s8_3_deterministic_golden_trace() -> void:
 			if parsed is Dictionary and parsed.has("ticks"):
 				frozen_match = (parsed["ticks"] == run1["trace"])
 	_check("S8.3.7c_golden_trace_matches_frozen_json", frozen_match, golden_path)
+
+# ---------------------------------------------------------------------------
+# Batch D2 Runner & Helpers (S8.1 + S8.4)
+# ---------------------------------------------------------------------------
+
+class MockPlayerForGate extends Node3D:
+	var vaulting: bool = false
+	var staggered: bool = false
+
+	func is_vaulting() -> bool:
+		return vaulting
+
+	func is_staggered() -> bool:
+		return staggered
+
+
+func _run_d2_tests() -> void:
+	# S8.0 D2 sole-caller verification for CombatHitCheck.
+	_test_s8_0_d2_sole_apply_damage_caller()
+
+	# S8.1: 5-vector safety invariants, unsupported vec, NO_FILTER, positive controls, FightGate adapter.
+	await _test_s8_1_five_vectors_reject_non_hostiles()
+	_test_s8_1_unsupported_vectors_before_filter()
+	await _test_s8_1_no_filter_rejected_before_query()
+	await _test_s8_1_positive_controls_hostile_and_neutral()
+	_test_s8_1_fight_eligibility_adapter_and_gate_unmodified()
+
+	# S8.4: 4x25 HP kill cadence, impulse/stagger values, rejected immutability, determinism, freed candidate.
+	await _test_s8_4_hostile_four_hit_cadence_and_impulse()
+	await _test_s8_4_rejected_hit_leaves_state_untouched()
+	await _test_s8_4_identical_entry_transcript_across_2_runs()
+	await _test_s8_4_freed_candidate_in_array_safe()
+
+
+func _sync_physics() -> void:
+	await physics_frame
+	await physics_frame
+
+
+func _get_space() -> PhysicsDirectSpaceState3D:
+	var w3d: World3D = root.get_world_3d()
+	return w3d.direct_space_state if w3d != null else null
+
+
+func _test_s8_0_d2_sole_apply_damage_caller() -> void:
+	var apply_tok: String = "apply_" + "damage("
+	var hc_path := "res://scripts/combat/combat_hit_check.gd"
+	var fa := FileAccess.open(hc_path, FileAccess.READ)
+	var hc_has_call: bool = false
+	if fa != null:
+		hc_has_call = fa.get_as_text().find(apply_tok) != -1
+		fa.close()
+
+	var forbidden_paths: Array[String] = [
+		"res://scripts/combat/combat_tuning.gd",
+		"res://scripts/combat/dummy_threat_agent.gd",
+		"res://scripts/combat/combat_dummy.gd",
+		"res://scripts/combat/combat_strike_request.gd",
+		"res://scripts/combat/fight_eligibility_adapter.gd",
+	]
+	var bad: Array[String] = []
+	for p in forbidden_paths:
+		var f := FileAccess.open(p, FileAccess.READ)
+		if f == null:
+			bad.append("unreadable:" + p)
+			continue
+		if f.get_as_text().find(apply_tok) != -1:
+			bad.append(p)
+		f.close()
+
+	_check(
+		"S8.0.11_combat_hit_check_sole_apply_damage_caller",
+		hc_has_call and bad.is_empty(),
+		"hc_has=%s bad=%s" % [str(hc_has_call), ", ".join(bad)]
+	)
+
+
+# ---------------------------------------------------------------------------
+# S8.1: 5-Vector Safety Invariants & FightEligibilityAdapter
+# ---------------------------------------------------------------------------
+
+func _test_s8_1_five_vectors_reject_non_hostiles() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var flt := _make_filter(c)
+	var pool := _make_pool(c, 1, 2.0)
+	var hc := CombatHitCheck.new()
+	hc.setup(flt)
+
+	var non_hostile_roles: Array[Dictionary] = [
+		{"role": CombatDummy.Role.PROTECTED_CAMEO, "id": &"s81_cameo"},
+		{"role": CombatDummy.Role.PROTECTED_ALLY, "id": &"s81_ally"},
+		{"role": CombatDummy.Role.NEUTRAL, "id": &"s81_neutral"},
+		{"role": CombatDummy.Role.UNTAGGED, "id": &"s81_untagged"},
+	]
+
+	var failures: Array[String] = []
+	for spec in non_hostile_roles:
+		var role_i: int = int(spec["role"])
+		var eid: StringName = spec["id"]
+
+		# Spawn target directly along -Z at z = -1.5m (in range of RAY, MELEE, and AOE).
+		var d := _make_dummy(c, role_i, eid, Vector3(0.0, 0.0, -1.5))
+		await _sync_physics()
+		var ct := d.get_combat_target()
+		var hp0: float = ct.hp
+		var vel0: Vector3 = d.velocity
+		var active0: int = pool.get_active_count()
+		var space := _get_space()
+
+		# 1) Direct RAY
+		var r_out: CombatHitCheck.Outcome = hc.execute(
+			CombatStrikeRequest.ray({"origin": Vector3(0.0, 0.6, 0.0), "direction": Vector3(0.0, 0.0, -1.0)}, false),
+			space,
+			[d]
+		)
+		if r_out.accepted or absf(ct.hp - hp0) > 0.0001 or d.velocity != vel0 or pool.get_active_count() != active0:
+			failures.append("ray:%s(acc=%s,r=%s,hp=%.1f)" % [String(eid), str(r_out.accepted), String(r_out.reason), ct.hp])
+		if role_i == CombatDummy.Role.NEUTRAL and not (r_out.reason in [&"SUPPRESSED", &"NEUTRAL_BLOCKED"] and r_out.excluded.has(eid)):
+			failures.append("ray_neutral_reason:%s" % String(r_out.reason))
+
+		# 2) Assist RAY (offset target slightly in X so physical ray misses box, cone < 6 deg)
+		d.global_position = Vector3(0.45, 0.0, -10.0)
+		await _sync_physics()
+		var ar_out: CombatHitCheck.Outcome = hc.execute(
+			CombatStrikeRequest.ray({"origin": Vector3(0.0, 0.6, 0.0), "direction": Vector3(0.0, 0.0, -1.0)}, true),
+			space,
+			[d]
+		)
+		if ar_out.accepted or absf(ct.hp - hp0) > 0.0001 or d.velocity != vel0 or pool.get_active_count() != active0:
+			failures.append("assist:%s(acc=%s,r=%s,hp=%.1f)" % [String(eid), str(ar_out.accepted), String(ar_out.reason), ct.hp])
+
+		# 3) can_register_hit / ballistic check
+		var hv: Variant = flt.can_register_hit(Vector3(0.0, 0.6, 0.0), d.global_position, d)
+		if typeof(hv) == TYPE_OBJECT and is_instance_valid(hv) and (hv.get("allow_damage") == true):
+			# Note: default neutral_damageable=false rejects NEUTRAL here too.
+			failures.append("ballistic_hv:%s" % String(eid))
+
+		# 4) MELEE
+		d.global_position = Vector3(0.0, 0.0, -1.5)
+		await _sync_physics()
+		var m_out: CombatHitCheck.Outcome = hc.execute(
+			CombatStrikeRequest.melee(Vector3.ZERO, Vector3(0.0, 0.0, -1.0)),
+			space,
+			[d]
+		)
+		if m_out.accepted or absf(ct.hp - hp0) > 0.0001 or d.velocity != vel0 or pool.get_active_count() != active0:
+			failures.append("melee:%s(acc=%s,r=%s,hp=%.1f)" % [String(eid), str(m_out.accepted), String(m_out.reason), ct.hp])
+		if role_i == CombatDummy.Role.NEUTRAL and not (m_out.reason in [&"SUPPRESSED", &"NEUTRAL_BLOCKED"] and m_out.excluded.has(eid)):
+			failures.append("melee_neutral_reason:%s" % String(m_out.reason))
+
+		# 5) AOE
+		var a_out: CombatHitCheck.Outcome = hc.execute(
+			CombatStrikeRequest.aoe(Vector3(0.0, 0.0, -1.5)),
+			space,
+			[d]
+		)
+		if a_out.accepted or absf(ct.hp - hp0) > 0.0001 or d.velocity != vel0 or pool.get_active_count() != active0:
+			failures.append("aoe:%s(acc=%s,r=%s,hp=%.1f)" % [String(eid), str(a_out.accepted), String(a_out.reason), ct.hp])
+		if role_i == CombatDummy.Role.NEUTRAL and not (a_out.reason in [&"SUPPRESSED", &"NO_TARGET", &"NEUTRAL_BLOCKED"] and a_out.excluded.has(eid)):
+			failures.append("aoe_neutral_reason:%s" % String(a_out.reason))
+		if role_i == CombatDummy.Role.PROTECTED_CAMEO and absf(ct.hp - 100.0) > 0.0001:
+			failures.append("cameo_hp_mutated:%.1f" % ct.hp)
+
+		_safe_free(d)
+
+	# Freed instance check across all vectors including can_register_hit.
+	var freed_d := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"s81_freed", Vector3(0.0, 0.0, -1.5))
+	c.remove_child(freed_d)
+	freed_d.free()
+	var space2 := _get_space()
+	var f_ray := hc.execute(CombatStrikeRequest.ray({"origin": Vector3(0.0, 0.6, 0.0), "direction": Vector3(0.0, 0.0, -1.0)}, true), space2, [freed_d])
+	var f_mel := hc.execute(CombatStrikeRequest.melee(Vector3.ZERO, Vector3(0.0, 0.0, -1.0)), space2, [freed_d])
+	var f_aoe := hc.execute(CombatStrikeRequest.aoe(Vector3.ZERO), space2, [freed_d])
+	var f_hv: Variant = flt.can_register_hit(Vector3.ZERO, Vector3(0.0, 0.0, -1.5), freed_d)
+	var f_hv_ok: bool = (typeof(f_hv) == TYPE_OBJECT and is_instance_valid(f_hv) and (f_hv.get("allow_damage") == false))
+	if f_ray.accepted or f_mel.accepted or f_aoe.accepted or not f_hv_ok:
+		failures.append("freed_instance_not_rejected")
+
+	_check("S8.1.1_five_vectors_reject_non_hostiles_and_freed", failures.is_empty(), ", ".join(failures))
+	_safe_free(flt)
+	_safe_free(pool)
+	_safe_free(c)
+
+
+func _test_s8_1_unsupported_vectors_before_filter() -> void:
+	# Unbound CombatHitCheck (filter == null) MUST still return UNSUPPORTED_VECTOR before NO_FILTER.
+	var hc := CombatHitCheck.new()
+	var vec_aim: int = int(SafetyTypes.Vec.get("AIM_ASSIST", 98))
+	var vec_bal: int = int(SafetyTypes.Vec.get("BALLISTIC", 99))
+	var bad_vecs: Array[int] = [vec_aim, vec_bal, -1]
+	var failures: Array[String] = []
+	for v in bad_vecs:
+		var req := CombatStrikeRequest.new()
+		req.vec = v
+		var out: CombatHitCheck.Outcome = hc.execute(req, null, [])
+		if out.accepted or out.reason != &"UNSUPPORTED_VECTOR":
+			failures.append("vec_%d(acc=%s,r=%s)" % [v, str(out.accepted), String(out.reason)])
+
+	var null_out: CombatHitCheck.Outcome = hc.execute(null, null, [])
+	if null_out.accepted or null_out.reason != &"NO_TARGET":
+		failures.append("null_req(r=%s)" % String(null_out.reason))
+
+	_check("S8.1.2_unsupported_vectors_rejected_before_filter", failures.is_empty(), ", ".join(failures))
+
+
+func _test_s8_1_no_filter_rejected_before_query() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var d := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"s81_nofilter", Vector3(0.0, 0.0, -1.5))
+	await _sync_physics()
+	var ct := d.get_combat_target()
+	var hp0: float = ct.hp
+
+	# Direct CombatTarget with null filter.
+	_apply_pkt(ct, _make_packet(25.0, 0.4, Vector3.ZERO), null)
+	var direct_ok: bool = absf(ct.hp - hp0) < 0.0001
+
+	# Unbound CombatHitCheck across RAY, MELEE, AOE.
+	var hc := CombatHitCheck.new()
+	var space := _get_space()
+	var o_ray := hc.execute(CombatStrikeRequest.ray({"origin": Vector3(0.0, 0.6, 0.0), "direction": Vector3(0.0, 0.0, -1.0)}), space, [d])
+	var o_mel := hc.execute(CombatStrikeRequest.melee(Vector3.ZERO, Vector3(0.0, 0.0, -1.0)), space, [d])
+	var o_aoe := hc.execute(CombatStrikeRequest.aoe(Vector3(0.0, 0.0, -1.5)), space, [d])
+
+	var ok: bool = (
+		direct_ok
+		and not o_ray.accepted and o_ray.reason == &"NO_FILTER"
+		and not o_mel.accepted and o_mel.reason == &"NO_FILTER"
+		and not o_aoe.accepted and o_aoe.reason == &"NO_FILTER"
+		and absf(ct.hp - hp0) < 0.0001
+	)
+	_check("S8.1.3_no_filter_rejected_before_query", ok, "direct=%s r=%s m=%s a=%s hp=%.1f" % [str(direct_ok), String(o_ray.reason), String(o_mel.reason), String(o_aoe.reason), ct.hp])
+	_safe_free(c)
+
+
+func _test_s8_1_positive_controls_hostile_and_neutral() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var flt := _make_filter(c)
+	var hc := CombatHitCheck.new()
+	hc.setup(flt)
+
+	# Hostile positive control across RAY, assist-RAY, MELEE, AOE.
+	var h := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"s81_pos_h", Vector3(0.0, 0.0, -1.5))
+	await _sync_physics()
+	var ct := h.get_combat_target()
+	var space := _get_space()
+
+	# 1) Direct RAY -> 75
+	var o_ray := hc.execute(CombatStrikeRequest.ray({"origin": Vector3(0.0, 0.6, 0.0), "direction": Vector3(0.0, 0.0, -1.0)}, false), space, [h])
+	var ok_ray: bool = o_ray.accepted and o_ray.reason == &"OK" and absf(ct.hp - 75.0) < 0.001
+
+	# 2) Assist RAY -> 50 (offset X so direct ray misses box, inside 6 deg cone)
+	h.global_position = Vector3(0.45, 0.0, -10.0)
+	await _sync_physics()
+	var o_ar := hc.execute(CombatStrikeRequest.ray({"origin": Vector3(0.0, 0.6, 0.0), "direction": Vector3(0.0, 0.0, -1.0)}, true), space, [h])
+	var ok_ar: bool = o_ar.accepted and o_ar.reason == &"OK" and absf(ct.hp - 50.0) < 0.001
+
+	# 3) MELEE -> 25
+	h.global_position = Vector3(0.0, 0.0, -1.5)
+	await _sync_physics()
+	var o_mel := hc.execute(CombatStrikeRequest.melee(Vector3.ZERO, Vector3(0.0, 0.0, -1.0)), space, [h])
+	var ok_mel: bool = o_mel.accepted and o_mel.reason == &"OK" and absf(ct.hp - 25.0) < 0.001
+
+	# 4) AOE -> 0 (killed)
+	var o_aoe := hc.execute(CombatStrikeRequest.aoe(Vector3(0.0, 0.0, -1.5)), space, [h])
+	var ok_aoe: bool = o_aoe.accepted and o_aoe.reason == &"OK" and absf(ct.hp - 0.0) < 0.001 and not ct.is_alive()
+
+	_check("S8.1.4_positive_control_hostile_all_vectors", ok_ray and ok_ar and ok_mel and ok_aoe, "ray=%s ar=%s mel=%s aoe=%s hp=%.1f" % [str(ok_ray), str(ok_ar), str(ok_mel), str(ok_aoe), ct.hp])
+	_safe_free(h)
+
+	# Neutral layered gate positive control:
+	# (a) filter.neutral_damageable=true + default neutral_strike_allowed=false -> STILL NEUTRAL_BLOCKED
+	# (b) filter.neutral_damageable=true + neutral_strike_override=1 -> ALLOWED and damaged
+	var n := _make_dummy(c, CombatDummy.Role.NEUTRAL, &"s81_pos_n", Vector3(0.0, 0.0, -1.5))
+	await _sync_physics()
+	var n_ct := n.get_combat_target()
+	flt.set_neutral_damageable(true)
+	hc.neutral_strike_override = -1
+	var o_layered_blk := hc.execute(CombatStrikeRequest.melee(Vector3.ZERO, Vector3(0.0, 0.0, -1.0)), space, [n])
+	var ok_layered_blk: bool = (not o_layered_blk.accepted and o_layered_blk.reason == &"NEUTRAL_BLOCKED" and absf(n_ct.hp - 100.0) < 0.001)
+
+	hc.neutral_strike_override = 1
+	var o_neutral_pos := hc.execute(CombatStrikeRequest.melee(Vector3.ZERO, Vector3(0.0, 0.0, -1.0)), space, [n])
+	var ok_neutral_pos: bool = (o_neutral_pos.accepted and o_neutral_pos.reason == &"OK" and absf(n_ct.hp - 75.0) < 0.001)
+
+	_check("S8.1.5_neutral_layered_gate_and_positive_control", ok_layered_blk and ok_neutral_pos, "blk=%s(r=%s) pos=%s(hp=%.1f)" % [str(ok_layered_blk), String(o_layered_blk.reason), str(ok_neutral_pos), n_ct.hp])
+
+	_safe_free(flt)
+	_safe_free(c)
+
+
+func _test_s8_1_fight_eligibility_adapter_and_gate_unmodified() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var mock_p := MockPlayerForGate.new()
+	c.add_child(mock_p)
+	var gate := FightGate.new()
+
+	# open = false -> rejected by FightGate.evaluate
+	var e_closed: FightEligibility = FightEligibilityAdapter.build(mock_p, &"ESCAPE", true, 0)
+	var rej_closed: PackedStringArray = gate.evaluate(e_closed)
+	var ok_closed: bool = not rej_closed.is_empty()
+
+	# open = true -> accepted (empty reasons) by FightGate.evaluate
+	var e_open: FightEligibility = FightEligibilityAdapter.build(mock_p, &"ESCAPE", true, 1)
+	var rej_open: PackedStringArray = gate.evaluate(e_open)
+	var ok_open: bool = rej_open.is_empty()
+
+	# Player vaulting -> rejected even when open = true
+	mock_p.vaulting = true
+	var e_vault: FightEligibility = FightEligibilityAdapter.build(mock_p, &"ESCAPE", true, 1)
+	var ok_vault_rej: bool = not gate.evaluate(e_vault).is_empty()
+
+	# Freed player safety -> no crash, falls back to vaulting=false, staggered=false
+	c.remove_child(mock_p)
+	mock_p.free()
+	var e_freed: FightEligibility = FightEligibilityAdapter.build(mock_p, &"ESCAPE", true, 1)
+	var ok_freed: bool = gate.evaluate(e_freed).is_empty()
+	_safe_free(gate)
+
+	_check(
+		"S8.1.6_fight_eligibility_adapter_open_closed_and_freed",
+		ok_closed and ok_open and ok_vault_rej and ok_freed,
+		"closed=%s open=%s vault=%s freed=%s" % [str(ok_closed), str(ok_open), str(ok_vault_rej), str(ok_freed)]
+	)
+
+	# Verify fight_gate.gd is unmodified in git working tree (fallback to existence if git unavailable).
+	var fg_res_path: String = (FightGate as Script).resource_path
+	var fg_abs_path: String = ProjectSettings.globalize_path(fg_res_path)
+	var fg_exists: bool = FileAccess.file_exists(fg_res_path)
+	var fg_unmodified: bool = fg_exists
+	if fg_exists:
+		var proj_dir: String = ProjectSettings.globalize_path("res://")
+		var git_out: Array = []
+		var exit_code: int = OS.execute("git", ["-C", proj_dir, "status", "--porcelain", "--", fg_abs_path], git_out, true)
+		if exit_code == 0:
+			var joined: String = "".join(git_out).strip_edges()
+			fg_unmodified = joined.is_empty()
+
+	_check("S8.1.7_fight_gate_unmodified", fg_unmodified, "path=%s" % fg_res_path)
+	_safe_free(c)
+
+
+# ---------------------------------------------------------------------------
+# S8.4: Damage Cadence, Immutability, Determinism & Freed Candidates
+# ---------------------------------------------------------------------------
+
+func _test_s8_4_hostile_four_hit_cadence_and_impulse() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var flt := _make_filter(c)
+	var hc := CombatHitCheck.new()
+	hc.setup(flt)
+
+	var h := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"s84_hostile", Vector3(0.0, 0.0, -1.5))
+	await _sync_physics()
+	var ct := h.get_combat_target()
+	var space := _get_space()
+
+	var observed_staggers: Array[float] = []
+	var observed_impulses: Array[Vector3] = []
+	ct.stagger_requested.connect(func(s: float, imp: Vector3):
+		observed_staggers.append(s)
+		observed_impulses.append(imp)
+	)
+
+	var dir := Vector3(0.0, 0.0, -1.0)
+	var expected_hp: Array[float] = [75.0, 50.0, 25.0, 0.0]
+	var expected_killed: Array[bool] = [false, false, false, true]
+	var failures: Array[String] = []
+
+	for idx in range(4):
+		var out: CombatHitCheck.Outcome = hc.execute(CombatStrikeRequest.melee(Vector3.ZERO, dir), space, [h])
+		if not out.accepted or out.entries.size() != 1:
+			failures.append("hit_%d_not_accepted" % idx)
+			continue
+		var e: CombatHitCheck.Entry = out.entries[0]
+		if absf(e.applied - 25.0) > 0.001 or absf(e.hp_after - expected_hp[idx]) > 0.001 or e.killed != expected_killed[idx]:
+			failures.append("hit_%d(app=%.1f,hp=%.1f,kill=%s)" % [idx, e.applied, e.hp_after, str(e.killed)])
+
+	# Verify stagger_s == 0.4 and impulse == dir * 4.0 on emitted stagger signals.
+	if observed_staggers.is_empty():
+		failures.append("no_stagger_signals")
+	else:
+		for i in range(observed_staggers.size()):
+			if absf(observed_staggers[i] - 0.4) > 0.001:
+				failures.append("stagger_%d=%.3f" % [i, observed_staggers[i]])
+			if observed_impulses[i].distance_to(dir * 4.0) > 0.001:
+				failures.append("impulse_%d=%s" % [i, str(observed_impulses[i])])
+
+	# 5th hit on dead target must be rejected with hp staying 0.
+	var o5: CombatHitCheck.Outcome = hc.execute(CombatStrikeRequest.melee(Vector3.ZERO, dir), space, [h])
+	if o5.accepted or o5.entries.size() != 1 or not o5.entries[0].rejected or o5.entries[0].killed or absf(ct.hp) > 0.001:
+		failures.append("hit_5_dead_check_failed")
+
+	_check("S8.4.1_hostile_4x25_cadence_impulse_stagger", failures.is_empty(), ", ".join(failures))
+	_safe_free(flt)
+	_safe_free(c)
+
+
+func _test_s8_4_rejected_hit_leaves_state_untouched() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var flt := _make_filter(c)
+	var hc := CombatHitCheck.new()
+	hc.setup(flt)
+
+	var cameo := _make_dummy(c, CombatDummy.Role.PROTECTED_CAMEO, &"s84_cameo", Vector3(0.0, 0.0, -1.5))
+	await _sync_physics()
+	var ct := cameo.get_combat_target()
+	var sig_counts := [0, 0, 0]
+	ct.damaged.connect(func(_p, _a, _h): sig_counts[0] += 1)
+	ct.stagger_requested.connect(func(_s, _i): sig_counts[1] += 1)
+	ct.died.connect(func(_id): sig_counts[2] += 1)
+
+	var pos0: Vector3 = cameo.global_position
+	var vel0: Vector3 = cameo.velocity
+	var space := _get_space()
+	var out: CombatHitCheck.Outcome = hc.execute(
+		CombatStrikeRequest.ray({"origin": Vector3(0.0, 0.6, 0.0), "direction": Vector3(0.0, 0.0, -1.0)}, false),
+		space,
+		[cameo]
+	)
+
+	var ok: bool = (
+		not out.accepted
+		and absf(ct.hp - 100.0) < 0.001
+		and ct.is_alive()
+		and cameo.global_position == pos0
+		and cameo.velocity == vel0
+		and sig_counts[0] == 0 and sig_counts[1] == 0 and sig_counts[2] == 0
+	)
+	_check("S8.4.2_rejected_hit_leaves_state_untouched", ok, "acc=%s hp=%.1f sigs=%s" % [str(out.accepted), ct.hp, str(sig_counts)])
+	_safe_free(flt)
+	_safe_free(c)
+
+
+func _run_transcript_scenario() -> Array[String]:
+	var c := Node3D.new()
+	root.add_child(c)
+	var flt := _make_filter(c)
+	var hc := CombatHitCheck.new()
+	hc.setup(flt)
+
+	# Tie-break test: h_b and h_a at identical distance 2.0m from AOE center; h_c at 1.0m; cameo inside radius.
+	var h_b := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"h_b", Vector3(2.0, 0.0, 0.0))
+	var h_a := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"h_a", Vector3(-2.0, 0.0, 0.0))
+	var h_c := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"h_c", Vector3(0.0, 0.0, -1.0))
+	var cameo := _make_dummy(c, CombatDummy.Role.PROTECTED_CAMEO, &"c_near", Vector3(0.0, 0.0, 1.0))
+	await _sync_physics()
+
+	var space := _get_space()
+	var out: CombatHitCheck.Outcome = hc.execute(
+		CombatStrikeRequest.aoe(Vector3.ZERO),
+		space,
+		[h_b, cameo, h_a, h_c]
+	)
+	var lines: Array[String] = []
+	lines.append("OUT:%d:%s:%s:excl=%s:fear=%s" % [
+		out.vec,
+		str(out.accepted),
+		String(out.reason),
+		",".join(out.excluded),
+		",".join(out.fear_notified),
+	])
+	for e in out.entries:
+		lines.append("E:%s:%d:%s:%.2f:%s:%s:%.2f:%s:%.4f" % [
+			String(e.entity_id),
+			e.faction,
+			String(e.stage),
+			e.applied,
+			str(e.rejected),
+			str(e.killed),
+			e.hp_after,
+			String(e.reason),
+			e.distance,
+		])
+
+	_safe_free(flt)
+	_safe_free(c)
+	return lines
+
+
+func _test_s8_4_identical_entry_transcript_across_2_runs() -> void:
+	var run1: Array[String] = await _run_transcript_scenario()
+	var run2: Array[String] = await _run_transcript_scenario()
+	var expected_order_ok: bool = (
+		run1.size() == 4
+		and run1[1].begins_with("E:h_c:")
+		and run1[2].begins_with("E:h_a:")
+		and run1[3].begins_with("E:h_b:")
+	)
+	_check(
+		"S8.4.3_identical_deterministic_entry_transcript",
+		run1 == run2 and expected_order_ok,
+		"eq=%s order=%s run1=%s" % [str(run1 == run2), str(expected_order_ok), str(run1)]
+	)
+
+
+func _test_s8_4_freed_candidate_in_array_safe() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var flt := _make_filter(c)
+	var hc := CombatHitCheck.new()
+	hc.setup(flt)
+
+	var alive_h := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"s84_alive", Vector3(0.0, 0.0, -1.5))
+	var freed_h := _make_dummy(c, CombatDummy.Role.HOSTILE_AGENT, &"s84_freed", Vector3(0.5, 0.0, -1.5))
+	await _sync_physics()
+	c.remove_child(freed_h)
+	freed_h.free()
+
+	var mixed: Array = [null, freed_h, alive_h]
+	var space := _get_space()
+	var o_mel: CombatHitCheck.Outcome = hc.execute(CombatStrikeRequest.melee(Vector3.ZERO, Vector3(0.0, 0.0, -1.0)), space, mixed)
+	var o_aoe: CombatHitCheck.Outcome = hc.execute(CombatStrikeRequest.aoe(Vector3(0.0, 0.0, -1.5)), space, mixed)
+	var ok: bool = (
+		o_mel.accepted and o_mel.entries.size() == 1
+		and o_aoe.accepted and o_aoe.entries.size() == 1
+		and absf(alive_h.get_combat_target().hp - 50.0) < 0.001
+	)
+	_check("S8.4.4_freed_candidate_in_array_handled_safely", ok, "mel=%s aoe=%s hp=%.1f" % [str(o_mel.accepted), str(o_aoe.accepted), alive_h.get_combat_target().hp])
+	_safe_free(flt)
+	_safe_free(c)
