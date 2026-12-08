@@ -65,6 +65,11 @@ func _run_all() -> void:
 	# Batch D2: S8.0 D2 sole-caller + S8.1 5-vector safety & adapter + S8.4 damage determinism.
 	await _run_d2_tests()
 
+	# Batch D3: S8.5 router & panel + S8.6 real & spy round trips & leaks + S8.7 frozen SHA/guards.
+	await _run_d3_tests()
+	await process_frame
+	await process_frame
+
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(
 		"S8.3.8_zero_orphans_after_cleanup",
@@ -73,7 +78,7 @@ func _run_all() -> void:
 	)
 
 	var total: int = _passed + _failed
-	print("TEST_COMBAT_LOOP_D2 SUMMARY: %d/%d passed (%d failed)" % [_passed, total, _failed])
+	print("TEST_COMBAT_LOOP SUMMARY: %d/%d passed (%d failed)" % [_passed, total, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -1564,3 +1569,1022 @@ func _test_s8_4_freed_candidate_in_array_safe() -> void:
 	_check("S8.4.4_freed_candidate_in_array_handled_safely", ok, "mel=%s aoe=%s hp=%.1f" % [str(o_mel.accepted), str(o_aoe.accepted), alive_h.get_combat_target().hp])
 	_safe_free(flt)
 	_safe_free(c)
+
+# ---------------------------------------------------------------------------
+# Batch D3 Spies & Test Runner (S8.5 + S8.6 + S8.7)
+# ---------------------------------------------------------------------------
+
+const LOOP_SCENE_PATH := "res://scenes/combat_loop_test.tscn"
+const PLAYER_SCENE_PATH := "res://scenes/player.tscn"
+
+
+class SpyPlayerBody extends CharacterBody3D:
+	var mode_name: StringName = &"ESCAPE"
+	var staggered: bool = false
+	var vaulting: bool = false
+	var stagger_calls: int = 0
+	var last_stagger_s: float = 0.0
+	var last_impulse: Vector3 = Vector3.ZERO
+	var accept_stagger: bool = true
+
+	func _init() -> void:
+		collision_layer = 2
+		collision_mask = 1
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.6, 1.8, 0.6)
+		col.shape = box
+		col.position = Vector3(0.0, 0.9, 0.0)
+		add_child(col)
+
+	func apply_stagger(duration: float = -1.0, impulse: Vector3 = Vector3.ZERO) -> bool:
+		stagger_calls += 1
+		last_stagger_s = duration
+		last_impulse = impulse
+		if accept_stagger:
+			staggered = true
+			return true
+		return false
+
+	func get_gameplay_mode() -> StringName:
+		return mode_name
+
+	func get_locomotion_state() -> StringName:
+		return &"IDLE"
+
+	func is_staggered() -> bool:
+		return staggered
+
+	func is_vaulting() -> bool:
+		return vaulting
+
+	func teleport(pos: Vector3, yaw: float = 0.0) -> void:
+		global_position = pos
+		rotation.y = yaw
+
+
+class SpyCameraRig extends Node3D:
+	var ray_origin: Vector3 = Vector3(0.0, 0.9, 2.0)
+	var ray_direction: Vector3 = Vector3(0.0, 0.0, -1.0)
+
+	func get_look_ray(max_distance: float = 50.0) -> Dictionary:
+		var dir: Vector3 = ray_direction.normalized() if ray_direction.length_squared() > 0.0001 else Vector3.FORWARD
+		return {
+			"origin": ray_origin,
+			"direction": dir,
+			"end": ray_origin + dir * max_distance,
+		}
+
+
+class SpyFightGate extends RefCounted:
+	signal fight_requested(arena_id: StringName)
+	signal fight_rejected(reasons: PackedStringArray)
+
+	var accept_request: bool = true
+	var request_calls: int = 0
+	var notify_calls: int = 0
+	var last_outcome: StringName = &""
+	var event_log: Array[String] = []
+
+	func evaluate(_e: Variant, _now_s: float = -1.0) -> PackedStringArray:
+		return PackedStringArray() if accept_request else PackedStringArray(["SPY_REJECTED"])
+
+	func request_fight(e: Variant, now_s: float = -1.0) -> bool:
+		request_calls += 1
+		var reasons: PackedStringArray = evaluate(e, now_s)
+		if not reasons.is_empty():
+			fight_rejected.emit(reasons)
+			return false
+		fight_requested.emit(&"spy_arena")
+		return true
+
+	func notify_returned(outcome: StringName, _now_s: float = -1.0) -> void:
+		notify_calls += 1
+		last_outcome = outcome
+		event_log.append("notify:" + String(outcome))
+
+
+class SpyArenaTransition extends RefCounted:
+	signal entered_arena(arena_id: StringName)
+	signal returned_to_run(outcome: StringName)
+
+	var _fight_gate: Variant = null
+	var active_arena: Node3D = null
+	var enter_returns: bool = true
+	var emit_entered_sync: bool = true
+	var return_returns: bool = true
+	var enter_calls: int = 0
+	var return_calls: int = 0
+	var event_log: Array[String] = []
+
+	func bind_spy(gate: Variant, arena: Node3D, shared_log: Array[String]) -> void:
+		_fight_gate = gate
+		active_arena = arena
+		event_log = shared_log
+
+	func enter(_snapshot_override: Dictionary = {}) -> bool:
+		enter_calls += 1
+		event_log.append("enter")
+		if not enter_returns:
+			return false
+		if emit_entered_sync:
+			entered_arena.emit(&"spy_arena")
+		return true
+
+	func return_to_run(outcome: StringName = &"ABORT", now_s: float = -1.0) -> bool:
+		return_calls += 1
+		event_log.append("return:" + String(outcome))
+		if not return_returns:
+			return false
+		if typeof(_fight_gate) == TYPE_OBJECT and is_instance_valid(_fight_gate) and _fight_gate.has_method("notify_returned"):
+			_fight_gate.call("notify_returned", outcome, now_s)
+		returned_to_run.emit(outcome)
+		return true
+
+	func get_active_arena() -> Node3D:
+		return active_arena
+
+
+class SpyEncounterController extends RefCounted:
+	signal ended(outcome: StringName)
+	signal target_defeated(eid: StringName, remaining: int)
+
+	var _factory: Callable = Callable()
+	var _pool: Variant = null
+	var _transition: Variant = null
+	var _running: bool = false
+	var begin_returns: bool = true
+	var spawned: Array[Node3D] = []
+
+	func configure(spawn_factory: Callable, _filter: Variant, pool: Variant) -> void:
+		_factory = spawn_factory
+		_pool = pool
+
+	func attach(_gate: Variant, transition: Variant) -> void:
+		_transition = transition
+
+	func begin(arena_root: Node3D) -> bool:
+		if not begin_returns or arena_root == null or not is_instance_valid(arena_root):
+			return false
+		spawned.clear()
+		var markers: Array[Marker3D] = []
+		for ch in arena_root.get_children():
+			if ch is Marker3D and String(ch.name).begins_with("SpawnPoint_"):
+				markers.append(ch as Marker3D)
+		if markers.is_empty():
+			return false
+		for idx in range(markers.size()):
+			var d: Node3D = _factory.call(idx, markers[idx]) as Node3D
+			if d != null:
+				arena_root.add_child(d)
+				spawned.append(d)
+		_running = true
+		return true
+
+	func request_attack_token(attacker: Variant) -> bool:
+		if typeof(_pool) == TYPE_OBJECT and is_instance_valid(_pool):
+			return bool(_pool.call("request_token", attacker))
+		return false
+
+	func release_attack_token(attacker: Variant) -> void:
+		if typeof(_pool) == TYPE_OBJECT and is_instance_valid(_pool):
+			_pool.call("release_token", attacker, &"RELEASED")
+
+	func request_retreat() -> bool:
+		return _finish(&"RETREAT")
+
+	func abort(_reason: StringName = &"ABORT") -> bool:
+		return _finish(&"ABORT")
+
+	func finish_won() -> bool:
+		return _finish(&"WON")
+
+	func _finish(outcome: StringName) -> bool:
+		if not _running:
+			return false
+		_running = false
+		if typeof(_pool) == TYPE_OBJECT and is_instance_valid(_pool):
+			_pool.call("clear")
+		if typeof(_transition) == TYPE_OBJECT and is_instance_valid(_transition):
+			_transition.call("return_to_run", outcome)
+		ended.emit(outcome)
+		return true
+
+	func is_running() -> bool:
+		return _running
+
+
+func _run_d3_tests() -> void:
+	# S8.5: CombatRouter contracts, cooldown, player RID exclusion, reticle, watchdog, freed player, late strike, debug panel.
+	_test_s8_5_incomplete_bind_fails_cleanly()
+	await _test_s8_5_strike_guards_cooldown_rid_and_reticle()
+	await _test_s8_5_busy_fight_gate_reject_watchdog_freed_late_and_debug_panel()
+
+	# S8.6: Real round-trips (WON, RETREAT, ABORT), Spy edge cases, leak/memory/scene budgets.
+	await _test_s8_6_real_round_trip_won_retreat_abort()
+	await _test_s8_6_spy_lifecycle_and_audit_fix_2()
+	await _test_s8_6_scene_budget_and_20_cycle_memory_leaks()
+
+	# S8.7: D3 static scans, frozen baseline immutability, zero binary media, git ancestry.
+	_test_s8_7_d3_static_scans_and_repo_guards()
+
+
+func _make_arena_with_markers(container: Node, marker_count: int = 3) -> Node3D:
+	var arena := Node3D.new()
+	arena.name = "SpyArena"
+	container.add_child(arena)
+	var positions: Array[Vector3] = [
+		Vector3(0.0, 0.0, -3.0),
+		Vector3(2.0, 0.0, -3.0),
+		Vector3(-2.0, 0.0, -4.0),
+	]
+	for i in range(marker_count):
+		var m := Marker3D.new()
+		m.name = "SpawnPoint_%02d" % [i + 1]
+		m.position = positions[i] if i < positions.size() else Vector3(float(i), 0.0, -5.0)
+		arena.add_child(m)
+	return arena
+
+
+# ---------------------------------------------------------------------------
+# S8.5: CombatRouter Contracts & Safety Guards
+# ---------------------------------------------------------------------------
+
+func _test_s8_5_incomplete_bind_fails_cleanly() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var router := CombatRouter.new()
+	c.add_child(router)
+
+	var reported := [PackedStringArray()]
+	router.bind_failed.connect(func(m: PackedStringArray): reported[0] = m)
+
+	var bad_gate := Node.new()
+	c.add_child(bad_gate)
+	var ok_empty: bool = router.bind({"gate": bad_gate})
+	var missing: PackedStringArray = reported[0]
+	var has_player_missing: bool = missing.has("player.missing")
+	var has_gate_method: bool = missing.has("gate.request_fight")
+	var has_gate_signal: bool = missing.has("gate.fight_requested")
+	var no_conns: bool = bad_gate.get_incoming_connections().is_empty()
+
+	_check(
+		"S8.5.1_incomplete_bind_emits_exact_missing_members_zero_connections",
+		not ok_empty and has_player_missing and has_gate_method and has_gate_signal and no_conns,
+		"ok=%s missing=%s" % [str(ok_empty), str(missing)]
+	)
+	_safe_free(c)
+
+
+func _test_s8_5_strike_guards_cooldown_rid_and_reticle() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var router := CombatRouter.new()
+	c.add_child(router)
+
+	# 1. Unbound test_strike -> NO_FILTER.
+	var o_unbound := router.test_strike(SafetyTypes.Vec.RAY)
+	var ok_unbound: bool = (o_unbound != null and not o_unbound.accepted and o_unbound.reason == &"NO_FILTER")
+
+	# Bind spy stack.
+	var player := SpyPlayerBody.new()
+	c.add_child(player)
+	var cam := SpyCameraRig.new()
+	c.add_child(cam)
+	var flt := _make_filter(c)
+	var pool := _make_pool(c, 1, 2.0)
+	var gate := SpyFightGate.new()
+	var arena := _make_arena_with_markers(c, 3)
+	var trans := SpyArenaTransition.new()
+	var shared_log: Array[String] = []
+	trans.bind_spy(gate, arena, shared_log)
+	var enc := SpyEncounterController.new()
+
+	var bound_ok: bool = router.bind({
+		"player": player,
+		"camera_rig": cam,
+		"gate": gate,
+		"transition": trans,
+		"encounter": enc,
+		"filter": flt,
+		"pool": pool,
+	})
+
+	# 2. Bound but IDLE (non-ACTIVE) -> null.
+	var o_idle := router.test_strike(SafetyTypes.Vec.RAY)
+	var ok_idle: bool = (o_idle == null)
+
+	# Enter ACTIVE.
+	var started: bool = router.request_fight()
+	await _sync_physics()
+
+	# 3. Camera ray pointing FROM behind player (+Z=2.0) THROUGH player (0,0,0) toward hostile at (0,0,-3.0):
+	#    Must exclude player.get_rid() and hit hostile without self-hit!
+	cam.ray_origin = Vector3(0.0, 0.9, 2.0)
+	cam.ray_direction = Vector3(0.0, 0.0, -1.0)
+	router.step_active(DT)
+	var o_ray := router.strike_ray(false)
+	var ok_ray_hit: bool = (
+		o_ray != null
+		and o_ray.accepted
+		and o_ray.entries.size() == 1
+		and o_ray.entries[0].entity_id == &"agent_01"
+	)
+
+	# 4. Same-tick second strike -> COOLDOWN.
+	var o_same_tick := router.strike_ray(false)
+	var ok_same_tick: bool = (o_same_tick != null and not o_same_tick.accepted and o_same_tick.reason == &"COOLDOWN")
+
+	# 5. Strike within cooldown_s (after 1 tick < 0.25s) -> COOLDOWN.
+	router.step_active(DT)
+	var o_mid_cd := router.strike_ray(false)
+	var ok_mid_cd: bool = (o_mid_cd != null and not o_mid_cd.accepted and o_mid_cd.reason == &"COOLDOWN")
+
+	# 6. Expire cooldown (16 ticks = 0.266s > 0.25s), aim at PROTECTED_CAMEO at (-2, 0, -4) -> reticle lowered -> SUPPRESSED.
+	cam.ray_origin = Vector3(-2.0, 0.6, 0.0)
+	cam.ray_direction = Vector3(0.0, 0.0, -1.0)
+	for _t in range(16):
+		router.step_active(DT)
+	var reticle_lowered_ok: bool = not router.is_reticle_fire_allowed()
+	var o_sup := router.strike_ray(false)
+	var ok_sup: bool = (o_sup != null and not o_sup.accepted and o_sup.reason == &"SUPPRESSED")
+
+	_check(
+		"S8.5.2_strike_guards_cooldown_player_rid_and_reticle",
+		ok_unbound and bound_ok and ok_idle and started and ok_ray_hit and ok_same_tick and ok_mid_cd and reticle_lowered_ok and ok_sup,
+		"unb=%s bnd=%s idl=%s st=%s hit=%s same=%s mid=%s low=%s sup=%s" % [
+			str(ok_unbound), str(bound_ok), str(ok_idle), str(started),
+			str(ok_ray_hit), str(ok_same_tick), str(ok_mid_cd), str(reticle_lowered_ok), str(ok_sup)
+		]
+	)
+
+	router.abort(&"CLEANUP")
+	await process_frame
+	router.unbind()
+	_safe_free(flt)
+	_safe_free(pool)
+	_safe_free(c)
+
+
+func _test_s8_5_busy_fight_gate_reject_watchdog_freed_late_and_debug_panel() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var router := CombatRouter.new()
+	c.add_child(router)
+	var player := SpyPlayerBody.new()
+	c.add_child(player)
+	var cam := SpyCameraRig.new()
+	c.add_child(cam)
+	var flt := _make_filter(c)
+	var pool := _make_pool(c, 1, 2.0)
+	var gate := SpyFightGate.new()
+	var arena := _make_arena_with_markers(c, 3)
+	var trans := SpyArenaTransition.new()
+	var shared_log: Array[String] = []
+	trans.bind_spy(gate, arena, shared_log)
+	var enc := SpyEncounterController.new()
+
+	router.bind({
+		"player": player,
+		"camera_rig": cam,
+		"gate": gate,
+		"transition": trans,
+		"encounter": enc,
+		"filter": flt,
+		"pool": pool,
+	})
+
+	# 1. Gate rejection relayed & router stays IDLE.
+	var rej_relayed := [PackedStringArray()]
+	router.fight_rejected.connect(func(r: PackedStringArray): rej_relayed[0] = r)
+	gate.accept_request = false
+	var rf_rej: bool = router.request_fight()
+	var ok_gate_rej: bool = (not rf_rej and router.get_phase() == CombatRouter.Phase.IDLE and not rej_relayed[0].is_empty())
+
+	# 2. request_fight while busy -> false with 0 extra gate calls.
+	gate.accept_request = true
+	var calls_before: int = gate.request_calls
+	var started: bool = router.request_fight()
+	var calls_after_start: int = gate.request_calls
+	var busy_res: bool = router.request_fight()
+	var ok_busy: bool = (started and not busy_res and gate.request_calls == calls_after_start and calls_after_start == calls_before + 1)
+
+	# 3. Watchdog timeout -> single ended(&"ABORT") + loop_ended(&"ABORT", &"TIMEOUT").
+	var ended_outcomes: Array[StringName] = []
+	var loop_reasons: Array[StringName] = []
+	enc.ended.connect(func(o: StringName): ended_outcomes.append(o))
+	router.loop_ended.connect(func(_o: StringName, r: StringName): loop_reasons.append(r))
+	var timeout_s: float = CombatTuning.f("encounter_timeout_s")
+	router.step_active(timeout_s + 0.05)
+	var ok_watchdog: bool = (
+		ended_outcomes.size() == 1 and ended_outcomes[0] == &"ABORT"
+		and loop_reasons.size() == 1 and loop_reasons[0] == &"TIMEOUT"
+	)
+
+	# 4. Late agent strike while ENDING/IDLE -> dropped & counted, zero player stagger calls.
+	var stagger_before: int = player.stagger_calls
+	router.call("_on_agent_strike_executed", &"agent_01", 0.5, Vector3.FORWARD)
+	var ok_late: bool = (
+		player.stagger_calls == stagger_before
+		and int(router.get_stats()["late_strikes_dropped"]) == 1
+	)
+	await process_frame
+
+	# 5. Freed player while ACTIVE -> single abort(&"PLAYER_LOST"), 0 errors.
+	ended_outcomes.clear()
+	loop_reasons.clear()
+	var arena2 := _make_arena_with_markers(c, 3)
+	trans.active_arena = arena2
+	router.request_fight()
+	c.remove_child(player)
+	player.free()
+	router.step_active(DT)
+	var ok_freed_player: bool = (
+		ended_outcomes.size() == 1 and ended_outcomes[0] == &"ABORT"
+		and loop_reasons.size() == 1 and loop_reasons[0] == &"PLAYER_LOST"
+	)
+	await process_frame
+
+	# 6. Debug panel buttons >= 96x96 px and emit matching actions wired to router.
+	var panel := CombatDebugPanel.new()
+	c.add_child(panel)
+	await process_frame
+	var panel_actions: Array[StringName] = []
+	panel.action_requested.connect(func(act: StringName): panel_actions.append(act))
+	var expected_acts: Array[StringName] = [&"fight", &"strike_ray", &"strike_melee", &"strike_aoe", &"retreat"]
+	var btn_sizes_ok: bool = true
+	for act in expected_acts:
+		var b: Button = panel.get_button(act)
+		if b == null or b.custom_minimum_size.x < 96.0 or b.custom_minimum_size.y < 96.0:
+			btn_sizes_ok = false
+		panel.trigger_action_for_test(act)
+	var ok_panel_bind: bool = router.bind_debug_ui(panel)
+	var ok_panel: bool = (btn_sizes_ok and panel_actions == expected_acts and ok_panel_bind)
+
+	_check(
+		"S8.5.3_gate_reject_busy_watchdog_late_freed_and_debug_panel",
+		ok_gate_rej and ok_busy and ok_watchdog and ok_late and ok_freed_player and ok_panel,
+		"rej=%s busy=%s wd=%s late=%s freed=%s panel=%s" % [
+			str(ok_gate_rej), str(ok_busy), str(ok_watchdog), str(ok_late), str(ok_freed_player), str(ok_panel)
+		]
+	)
+
+	router.unbind()
+	_safe_free(flt)
+	_safe_free(pool)
+	_safe_free(c)
+
+
+# ---------------------------------------------------------------------------
+# S8.6: Real Round-Trips, Spies, Audit Fix #2, Leaks & Budgets
+# ---------------------------------------------------------------------------
+
+func _build_real_stack(container: Node) -> Dictionary:
+	var player_scene: PackedScene = load(PLAYER_SCENE_PATH) as PackedScene
+	var player: Node3D = player_scene.instantiate() as Node3D
+	container.add_child(player)
+
+	var cam := SpyCameraRig.new()
+	container.add_child(cam)
+
+	var arena_world := Node3D.new()
+	arena_world.name = "ArenaWorld"
+	container.add_child(arena_world)
+
+	var gate := FightGate.new()
+	var trans := ArenaTransition.new()
+	var enc := EncounterController.new()
+	var flt := _make_filter(container)
+	var pool := _make_pool(container, 1, 2.0)
+
+	container.add_child(enc)
+
+	trans.bind(arena_world, player, null, null, gate)
+
+	var router := CombatRouter.new()
+	container.add_child(router)
+	router.set_snapshot_provider(func() -> Dictionary: return {"position": Vector3(0.0, 0.0, 2.0), "yaw": 0.0})
+	router.bind({
+		"player": player,
+		"camera_rig": cam,
+		"gate": gate,
+		"transition": trans,
+		"encounter": enc,
+		"filter": flt,
+		"pool": pool,
+	})
+	return {
+		"player": player,
+		"cam": cam,
+		"arena_world": arena_world,
+		"gate": gate,
+		"trans": trans,
+		"enc": enc,
+		"flt": flt,
+		"pool": pool,
+		"router": router,
+	}
+
+
+func _test_s8_6_real_round_trip_won_retreat_abort() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var s: Dictionary = _build_real_stack(c)
+	var router: CombatRouter = s["router"]
+	var player: Node3D = s["player"]
+	var trans: Variant = s["trans"]
+	var enc: Variant = s["enc"]
+	var gate: Variant = s["gate"]
+
+	var enc_outcomes: Array[StringName] = []
+	enc.ended.connect(func(o: StringName): enc_outcomes.append(o))
+
+	# --- A: WON (real FightGate + ArenaTransition + EncounterController) ---
+	var started_a: bool = router.request_fight()
+	await _sync_physics()
+	var cands_a: Array[Node3D] = router.get_candidates()
+	var cameo_a: CombatDummy = null
+	var hostiles_a: Array[CombatDummy] = []
+	for node in cands_a:
+		if node is CombatDummy:
+			var cd := node as CombatDummy
+			if cd.get_role() == CombatDummy.Role.PROTECTED_CAMEO:
+				cameo_a = cd
+			elif cd.get_role() == CombatDummy.Role.HOSTILE_AGENT:
+				hostiles_a.append(cd)
+
+	var cameo_found_a: bool = (cameo_a != null)
+	var cameo_hp_before_win: float = cameo_a.get_combat_target().hp if cameo_a != null else -1.0
+	for h in hostiles_a:
+		for _hit in range(6):
+			if router.get_phase() != CombatRouter.Phase.ACTIVE or not is_instance_valid(h) or not h.get_combat_target().is_alive():
+				break
+			var strike_pos: Vector3 = h.global_position + Vector3(0.0, 0.0, 1.2)
+			player.call("teleport", strike_pos, 0.0)
+			for _t in range(16):
+				router.step_active(DT)
+			router.strike_melee()
+			if is_instance_valid(cameo_a) and cameo_a.get_combat_target() != null:
+				cameo_hp_before_win = cameo_a.get_combat_target().hp
+
+	await process_frame
+	await process_frame
+
+	var arena_freed_a: bool = (trans.get_active_arena() == null)
+	var immediate_rej_a: bool = not router.request_fight()
+	var future_now_s: float = float(Time.get_ticks_msec()) / 1000.0 + 3600.0
+	var after_cd_ok: bool = router.request_fight(future_now_s)
+	var ok_a: bool = (
+		started_a
+		and hostiles_a.size() == 2
+		and cameo_found_a
+		and absf(cameo_hp_before_win - 100.0) < 0.001
+		and enc_outcomes.size() == 1 and enc_outcomes[0] == &"WON"
+		and arena_freed_a
+		and immediate_rej_a
+		and after_cd_ok
+	)
+	_check(
+		"S8.6.1_real_won_round_trip_and_gate_cooldown",
+		ok_a,
+		"st=%s h=%d cameo=%.1f out=%s free=%s cd_rej=%s cd_ok=%s" % [
+			str(started_a), hostiles_a.size(), cameo_hp_before_win, str(enc_outcomes),
+			str(arena_freed_a), str(immediate_rej_a), str(after_cd_ok)
+		]
+	)
+
+	# --- B: RETREAT (real — already entered ACTIVE via after_cd_ok above!) ---
+	enc_outcomes.clear()
+	await _sync_physics()
+	var hostiles_b: Array[CombatDummy] = []
+	for node in router.get_candidates():
+		if node is CombatDummy and (node as CombatDummy).get_role() == CombatDummy.Role.HOSTILE_AGENT:
+			hostiles_b.append(node as CombatDummy)
+
+	var hit_accepted := [0]
+	var strikes_per_visit_ok := [true]
+	var strikes_in_cur_visit := [0]
+	router.player_hit.connect(func(_aid: StringName, _s: float, acc: bool):
+		if acc:
+			hit_accepted[0] += 1
+	)
+	if not hostiles_b.is_empty():
+		var h0: CombatDummy = hostiles_b[0]
+		var ag0: DummyThreatAgent = h0.get_agent()
+		ag0.state_changed.connect(func(_o: int, n: int):
+			if n == DummyThreatAgent.State.STRIKE:
+				strikes_in_cur_visit[0] = 0
+		)
+		ag0.strike_executed.connect(func(_id: StringName, _st: float, _imp: Vector3):
+			strikes_in_cur_visit[0] += 1
+			if strikes_in_cur_visit[0] > 1:
+				strikes_per_visit_ok[0] = false
+		)
+		# Place passive player within strike_range_m of hostile 0.
+		player.call("teleport", h0.global_position + Vector3(0.0, 0.0, 1.4), 0.0)
+		for _t in range(100):
+			router.step_active(DT)
+			ag0.step(DT)
+			if hit_accepted[0] >= 1:
+				break
+
+	var retreated: bool = router.request_retreat()
+	await process_frame
+	await process_frame
+	var ok_b: bool = (
+		hit_accepted[0] >= 1
+		and strikes_per_visit_ok[0]
+		and retreated
+		and enc_outcomes.size() == 1 and enc_outcomes[0] == &"RETREAT"
+		and router.get_phase() == CombatRouter.Phase.IDLE
+	)
+	_check(
+		"S8.6.2_real_retreat_after_player_stagger",
+		ok_b,
+		"hits=%d no_dup=%s ret=%s out=%s phase=%d" % [
+			hit_accepted[0], str(strikes_per_visit_ok[0]), str(retreated), str(enc_outcomes), router.get_phase()
+		]
+	)
+
+	# --- C: ABORT at tick 5 (real) ---
+	enc_outcomes.clear()
+	var started_c: bool = router.request_fight(future_now_s + 3600.0)
+	await _sync_physics()
+	for _t in range(5):
+		router.step_active(DT)
+	var aborted_c: bool = router.abort(&"TEST")
+	var ret_noop: bool = not router.request_retreat()
+	var abt_noop: bool = not router.abort(&"AGAIN")
+	await process_frame
+	await process_frame
+	var ok_c: bool = (
+		started_c
+		and aborted_c
+		and ret_noop
+		and abt_noop
+		and enc_outcomes.size() == 1 and enc_outcomes[0] == &"TEST"
+		and router.get_phase() == CombatRouter.Phase.IDLE
+	)
+	_check(
+		"S8.6.3_real_abort_at_tick5_and_idempotent_noops",
+		ok_c,
+		"st=%s abt=%s rno=%s ano=%s out=%s" % [str(started_c), str(aborted_c), str(ret_noop), str(abt_noop), str(enc_outcomes)]
+	)
+
+	router.unbind()
+	_safe_free(s["flt"])
+	_safe_free(s["pool"])
+	_safe_free(gate)
+	_safe_free(trans)
+	_safe_free(enc)
+	_safe_free(c)
+
+
+func _run_spy_case(container: Node, case_name: String) -> bool:
+	var router := CombatRouter.new()
+	container.add_child(router)
+	var player := SpyPlayerBody.new()
+	container.add_child(player)
+	var cam := SpyCameraRig.new()
+	container.add_child(cam)
+	var flt := _make_filter(container)
+	var pool := _make_pool(container, 1, 2.0)
+
+	var shared_log: Array[String] = []
+	var gate := SpyFightGate.new()
+	gate.event_log = shared_log
+	var other_gate := SpyFightGate.new()
+	var trans := SpyArenaTransition.new()
+
+	var use_real_enc: bool = (case_name == "BEGIN_MISSING_MARKERS")
+	var arena: Node3D = _make_arena_with_markers(container, 0 if use_real_enc else 3)
+	trans.bind_spy(other_gate if case_name == "DIFF_GATE_RET_TRUE" else gate, arena, shared_log)
+
+	if case_name == "SAME_GATE_RET_FALSE":
+		trans.return_returns = false
+	elif case_name == "TRANSITION_TIMEOUT":
+		trans.emit_entered_sync = false
+
+	var enc: Variant = EncounterController.new() if use_real_enc else SpyEncounterController.new()
+	if enc is Node:
+		container.add_child(enc)
+	if not use_real_enc and (case_name == "SAME_GATE_RET_FALSE" or case_name == "DIFF_GATE_RET_TRUE"):
+		(enc as SpyEncounterController).begin_returns = false
+
+	router.bind({
+		"player": player,
+		"camera_rig": cam,
+		"gate": gate,
+		"transition": trans,
+		"encounter": enc,
+		"filter": flt,
+		"pool": pool,
+	})
+
+	router.request_fight()
+	match case_name:
+		"WON":
+			(enc as SpyEncounterController).finish_won()
+		"RETREAT":
+			router.request_retreat()
+		"ABORT":
+			router.abort(&"SPY_ABORT")
+		"TRANSITION_TIMEOUT":
+			router.step_active(CombatTuning.f("transition_timeout_s") + 0.05)
+
+	await process_frame
+
+	var ok: bool = false
+	match case_name:
+		"WON":
+			ok = (trans.return_calls == 1 and gate.notify_calls == 1 and shared_log == ["enter", "return:WON", "notify:WON"])
+		"RETREAT":
+			ok = (trans.return_calls == 1 and gate.notify_calls == 1 and shared_log == ["enter", "return:RETREAT", "notify:RETREAT"])
+		"ABORT":
+			ok = (trans.return_calls == 1 and gate.notify_calls == 1 and shared_log == ["enter", "return:ABORT", "notify:ABORT"])
+		"BEGIN_MISSING_MARKERS":
+			ok = (trans.return_calls == 1 and gate.notify_calls == 1 and shared_log == ["enter", "return:ABORT", "notify:ABORT"])
+		"SAME_GATE_RET_FALSE":
+			ok = (trans.return_calls == 1 and gate.notify_calls == 1)
+		"DIFF_GATE_RET_TRUE":
+			ok = (trans.return_calls == 1 and gate.notify_calls == 1 and other_gate.notify_calls == 1)
+		"TRANSITION_TIMEOUT":
+			ok = (trans.return_calls == 1 and gate.notify_calls == 1 and shared_log == ["enter", "return:ABORT", "notify:ABORT"])
+
+	router.unbind()
+	_safe_free(enc)
+	_safe_free(flt)
+	_safe_free(pool)
+	_safe_free(arena)
+	_safe_free(cam)
+	_safe_free(player)
+	_safe_free(router)
+	return ok
+
+
+func _test_s8_6_spy_lifecycle_and_audit_fix_2() -> void:
+	var c := Node3D.new()
+	root.add_child(c)
+	var cases: Array[String] = [
+		"WON",
+		"RETREAT",
+		"ABORT",
+		"BEGIN_MISSING_MARKERS",
+		"SAME_GATE_RET_FALSE",
+		"DIFF_GATE_RET_TRUE",
+		"TRANSITION_TIMEOUT",
+	]
+	var failures: Array[String] = []
+	for cname in cases:
+		var passed_case: bool = await _run_spy_case(c, cname)
+		if not passed_case:
+			failures.append(cname)
+	_check("S8.6.4_spy_order_and_audit_fix_2_all_7_cases", failures.is_empty(), ", ".join(failures))
+	_safe_free(c)
+
+
+func _count_subtree_nodes(n: Node) -> int:
+	var cnt: int = 1
+	for ch in n.get_children():
+		cnt += _count_subtree_nodes(ch)
+	return cnt
+
+
+func _collect_scene_budgets(n: Node, out: Dictionary) -> void:
+	if n is MeshInstance3D:
+		out["meshes"] = int(out["meshes"]) + 1
+	if n is Light3D and (n as Light3D).shadow_enabled:
+		out["shadow_lights"] = int(out["shadow_lights"]) + 1
+	if n is CollisionShape3D:
+		var sh: Shape3D = (n as CollisionShape3D).shape
+		var min_dim: float = CombatTuning.f("dummy.min_collider_dim_m")
+		if sh is BoxShape3D:
+			var sz: Vector3 = (sh as BoxShape3D).size
+			if sz.x < min_dim - 0.001 or sz.y < min_dim - 0.001 or sz.z < min_dim - 0.001:
+				out["small_colliders"] = int(out["small_colliders"]) + 1
+		elif sh is CapsuleShape3D:
+			var cap := sh as CapsuleShape3D
+			if cap.radius * 2.0 < min_dim - 0.001 or cap.height < min_dim - 0.001:
+				out["small_colliders"] = int(out["small_colliders"]) + 1
+	for ch in n.get_children():
+		_collect_scene_budgets(ch, out)
+
+
+func _test_s8_6_scene_budget_and_20_cycle_memory_leaks() -> void:
+	var loop_ps: PackedScene = load(LOOP_SCENE_PATH) as PackedScene
+	_check("S8.6.5_combat_loop_test_scene_loaded", loop_ps != null, "failed to load " + LOOP_SCENE_PATH)
+	if loop_ps == null:
+		return
+
+	var host_scene: Node = loop_ps.instantiate()
+	root.add_child(host_scene)
+	await process_frame
+	await process_frame
+
+	var idle_budgets: Dictionary = {"meshes": 0, "shadow_lights": 0, "small_colliders": 0}
+	_collect_scene_budgets(host_scene, idle_budgets)
+	var max_scene_meshes: int = CombatTuning.i("budget.scene_max_meshes")
+	var ok_scene_budget: bool = (
+		int(idle_budgets["meshes"]) <= max_scene_meshes
+		and int(idle_budgets["shadow_lights"]) == 0
+		and int(idle_budgets["small_colliders"]) == 0
+	)
+	_check(
+		"S8.6.6_scene_meshes_lights_and_colliders_budget",
+		ok_scene_budget,
+		"meshes=%d/%d shadow_lights=%d small_col=%d" % [
+			int(idle_budgets["meshes"]), max_scene_meshes,
+			int(idle_budgets["shadow_lights"]), int(idle_budgets["small_colliders"])
+		]
+	)
+
+	var host: CombatLoopHost = host_scene.get_node("CombatLoopHost") as CombatLoopHost
+	var router: CombatRouter = host.get_router()
+	var pool: AttackTokenPool = host.get_token_pool()
+	var player: Node3D = host.get_player()
+
+	var base_nodes: int = _count_subtree_nodes(host_scene)
+	var base_tags: int = get_nodes_in_group("safety_tag").size()
+	var base_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+
+	# Run 1 ACTIVE check for runtime encounter mesh budget + agents never target cameo.
+	var base_now_s: float = float(Time.get_ticks_msec()) / 1000.0 + 10000.0
+	var active_ok: bool = router.request_fight(base_now_s)
+	await _sync_physics()
+	var active_budgets: Dictionary = {"meshes": 0, "shadow_lights": 0, "small_colliders": 0}
+	_collect_scene_budgets(host_scene, active_budgets)
+	var max_enc_meshes: int = CombatTuning.i("budget.encounter_max_meshes")
+
+	var agents_target_player_only: bool = true
+	var cameo_ref: CombatDummy = null
+	for cand in router.get_candidates():
+		if cand is CombatDummy:
+			var cd := cand as CombatDummy
+			if cd.get_role() == CombatDummy.Role.PROTECTED_CAMEO:
+				cameo_ref = cd
+			elif cd.get_role() == CombatDummy.Role.HOSTILE_AGENT:
+				var ag: DummyThreatAgent = cd.get_agent()
+				if ag == null or ag.get("_target") != player:
+					agents_target_player_only = false
+
+	var cameo_ok: bool = (cameo_ref != null and absf(cameo_ref.get_combat_target().hp - 100.0) < 0.001)
+	router.abort(&"BUDGET_CHECK")
+	await process_frame
+	await process_frame
+
+	_check(
+		"S8.6.7_active_encounter_budget_and_agents_ignore_cameo",
+		active_ok and int(active_budgets["meshes"]) <= max_enc_meshes and int(active_budgets["shadow_lights"]) == 0 and agents_target_player_only and cameo_ok,
+		"act=%s meshes=%d/%d sh=%d tgt_ok=%s cameo=%s" % [
+			str(active_ok), int(active_budgets["meshes"]), max_enc_meshes,
+			int(active_budgets["shadow_lights"]), str(agents_target_player_only), str(cameo_ok)
+		]
+	)
+
+	# 20 seeded cycles -> verify static memory growth <= budget.memory_growth_mb & zero leaks.
+	var mem_before_b: float = float(Performance.get_monitor(Performance.MEMORY_STATIC))
+	var cycles_ok: bool = true
+	for cyc in range(20):
+		var cyc_now: float = base_now_s + float(cyc + 1) * 120.0
+		if not router.request_fight(cyc_now):
+			cycles_ok = false
+			break
+		router.step_active(DT)
+		if cyc % 2 == 0:
+			router.request_retreat()
+		else:
+			router.abort(&"CYCLE_ABORT")
+		await process_frame
+		await process_frame
+
+	var mem_after_b: float = float(Performance.get_monitor(Performance.MEMORY_STATIC))
+	var mem_growth_mb: float = maxf(0.0, (mem_after_b - mem_before_b) / (1024.0 * 1024.0))
+	var max_mem_mb: float = CombatTuning.f("budget.memory_growth_mb")
+
+	var nodes_after: int = _count_subtree_nodes(host_scene)
+	var tags_after: int = get_nodes_in_group("safety_tag").size()
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+
+	var ok_leaks: bool = (
+		cycles_ok
+		and nodes_after == base_nodes
+		and tags_after == base_tags
+		and orphans_after == base_orphans
+		and pool.get_active_count() == 0
+		and router.get_phase() == CombatRouter.Phase.IDLE
+		and mem_growth_mb <= max_mem_mb
+	)
+	_check(
+		"S8.6.8_20_cycles_zero_leaks_and_memory_budget",
+		ok_leaks,
+		"cyc=%s nodes=%d/%d tags=%d/%d orph=%d/%d tok=%d phase=%d mem=%.3f/%.2fMB" % [
+			str(cycles_ok), nodes_after, base_nodes, tags_after, base_tags,
+			orphans_after, base_orphans, pool.get_active_count(), router.get_phase(),
+			mem_growth_mb, max_mem_mb
+		]
+	)
+
+	_safe_free(host_scene)
+	await process_frame
+
+
+# ---------------------------------------------------------------------------
+# S8.7: D3 Static Scans, Frozen Baseline, Zero Binary Media & Git Ancestry
+# ---------------------------------------------------------------------------
+
+func _scan_dir_for_binary_media(dir_path: String, bad_exts: Array[String], hits: Array[String]) -> void:
+	var da := DirAccess.open(dir_path)
+	if da == null:
+		return
+	da.list_dir_begin()
+	var fname: String = da.get_next()
+	while not fname.is_empty():
+		if fname == "." or fname == ".." or fname == ".godot":
+			fname = da.get_next()
+			continue
+		var full: String = dir_path.path_join(fname)
+		if da.current_is_dir():
+			_scan_dir_for_binary_media(full, bad_exts, hits)
+		else:
+			var ext: String = "." + fname.get_extension().to_lower()
+			if bad_exts.has(ext):
+				hits.append(full)
+		fname = da.get_next()
+	da.list_dir_end()
+
+
+func _test_s8_7_d3_static_scans_and_repo_guards() -> void:
+	var d3_files: Array[String] = [
+		"res://scripts/combat/combat_router.gd",
+		"res://scripts/combat/combat_debug_panel.gd",
+		"res://scripts/combat_loop_host.gd",
+		"res://scenes/combat_loop_test.tscn",
+	]
+	var tuning_rx := RegEx.new()
+	tuning_rx.compile("(?<![A-Za-z0-9_])Tun" + "ing\\.")
+	var apply_tok: String = "apply_" + "damage("
+	var direct_hp_tok: String = ".h" + "p ="
+	var stop_tokens: Array[String] = [
+		"rif" + "le", "pis" + "tol", "shot" + "gun", "am" + "mo", "wea" + "pon",
+		"zom" + "bie", "blo" + "od", "go" + "re", "dism" + "ember",
+		"tak" + "bir", "ru" + "ku", "sa" + "jd", "qi" + "yam", "sa" + "lam", "qun" + "oot",
+	]
+
+	var scan_issues: Array[String] = []
+	for path in d3_files:
+		var fa := FileAccess.open(path, FileAccess.READ)
+		if fa == null:
+			scan_issues.append("unreadable:" + path)
+			continue
+		var content: String = fa.get_as_text()
+		fa.close()
+		if tuning_rx.search(content) != null:
+			scan_issues.append("bare_tuning:" + path)
+		if content.find(apply_tok) != -1:
+			scan_issues.append("apply_damage:" + path)
+		if content.find(direct_hp_tok) != -1:
+			scan_issues.append("direct_hp:" + path)
+		var lower: String = content.to_lower()
+		for tok in stop_tokens:
+			if lower.find(tok) != -1:
+				scan_issues.append("stop02:%s:%s" % [path, tok])
+
+	_check("S8.7.1_d3_static_scans_clean", scan_issues.is_empty(), ", ".join(scan_issues))
+
+	# Zero binary media inside Game/ (excluding .godot/).
+	var media_exts: Array[String] = [
+		".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tga",
+		".wav", ".ogg", ".mp3", ".mp4", ".webm",
+		".glb", ".gltf", ".fbx", ".blend",
+	]
+	var media_hits: Array[String] = []
+	_scan_dir_for_binary_media("res://", media_exts, media_hits)
+	_check("S8.7.2_zero_binary_media_in_game", media_hits.is_empty(), ", ".join(media_hits))
+
+	# Frozen baseline files unmodified & milestone-03 ancestry check via git.
+	var proj_dir: String = ProjectSettings.globalize_path("res://")
+	var frozen_names: Array[String] = [
+		"player.gd", "touch_input.gd", "camera_rig.gd", "gameplay_router.gd",
+		"main.gd", "debug_overlay.gd", "tuning.gd", "perf_logger.gd",
+		"main.tscn", "project.godot", "fight_gate.gd", "arena_transition.gd",
+		"safety_types.gd", "safety_entity_tag.gd", "safety_target_filter.gd",
+		"combat_target.gd", "damage_packet.gd", "damage_result.gd",
+		"attack_token_pool.gd", "encounter_controller.gd",
+	]
+	var status_out: Array = []
+	var st_code: int = OS.execute("git", ["-C", proj_dir, "status", "--porcelain"], status_out, true)
+	var dirty_frozen: Array[String] = []
+	if st_code == 0:
+		var lines: PackedStringArray = "".join(status_out).split("\n")
+		for line in lines:
+			var trimmed: String = line.strip_edges()
+			if trimmed.is_empty():
+				continue
+			for fn in frozen_names:
+				if trimmed.ends_with("/" + fn) or trimmed.ends_with(" " + fn):
+					dirty_frozen.append(fn)
+	_check("S8.7.3_frozen_baseline_files_unmodified", st_code == 0 and dirty_frozen.is_empty(), "code=%d dirty=%s" % [st_code, ", ".join(dirty_frozen)])
+
+	var anc_out: Array = []
+	var anc_code: int = OS.execute("git", ["-C", proj_dir, "merge-base", "--is-ancestor", "milestone-03-foundation-8eda6be", "HEAD"], anc_out, true)
+	_check("S8.7.4_milestone_03_git_ancestry", anc_code == 0, "exit=%d" % anc_code)
