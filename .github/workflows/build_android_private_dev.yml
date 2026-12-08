@@ -200,9 +200,9 @@ jobs:
               sys.exit(1)
           '
 
-          echo "Guard 5: Ensure chunks, chunk_lab, and fight_test_arena have zero shadow_enabled lights"
-          if grep -RqiE 'shadow_enabled\s*=\s*true' Game/chunks/*.tscn Game/scenes/chunk_lab.tscn Game/scenes/fight_test_arena.tscn; then
-            echo "::error::shadow_enabled=true found in chunk scenes, chunk_lab.tscn, or fight_test_arena.tscn"
+          echo "Guard 5: Ensure chunks, chunk_lab, fight_test_arena, and combat_foundation_test have zero shadow_enabled lights"
+          if grep -RqiE 'shadow_enabled\s*=\s*true' Game/chunks/*.tscn Game/scenes/chunk_lab.tscn Game/scenes/fight_test_arena.tscn Game/scenes/combat_foundation_test.tscn; then
+            echo "::error::shadow_enabled=true found in chunk scenes, chunk_lab.tscn, fight_test_arena.tscn, or combat_foundation_test.tscn"
             exit 1
           fi
           echo "All repository and decoupling guards passed."
@@ -237,8 +237,17 @@ jobs:
           echo "=== Chunk Lab Smoke Boot ==="
           godot --headless --path Game res://scenes/chunk_lab.tscn --quit 2>&1 | tee ci_logs/chunk_lab_boot.log
 
+          echo "=== Safety & Prayer Suite (S5-S6) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_safety_and_prayer.gd 2>&1 | tee ci_logs/test_safety_and_prayer.log
+
+          echo "=== Combat Foundation Suite (S7) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_combat_foundation.gd 2>&1 | tee ci_logs/test_combat_foundation.log
+
           echo "=== Fight Arena Smoke Boot ==="
           godot --headless --path Game res://scenes/fight_test_arena.tscn --quit 2>&1 | tee ci_logs/fight_arena_boot.log
+
+          echo "=== Combat Foundation Smoke Boot ==="
+          godot --headless --path Game res://scenes/combat_foundation_test.tscn --quit 2>&1 | tee ci_logs/combat_foundation_boot.log
 
       - name: Stamp build_info.json & export PRIVATE_DEV debug APK
         shell: bash
@@ -294,6 +303,7 @@ jobs:
           echo "Checking required configuration JSON files are packed in APK"
           unzip -l "${APK_PATH}" | tee ci_logs/apk_contents.log
           grep -Fq "configuration/tuning.json" ci_logs/apk_contents.log
+          grep -Fq "configuration/prayer_schedule.json" ci_logs/apk_contents.log
           grep -Fq "configuration/build_info.json" ci_logs/apk_contents.log
 
           SIZE_BYTES="$(stat -c%s "${APK_PATH}")"
