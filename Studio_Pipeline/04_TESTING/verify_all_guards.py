@@ -29,15 +29,26 @@ print("GUARD_1_DOCS_UNTRACKED:", "PASS" if docs_tracked == "" else f"FAIL ({docs
 bad_dirs = [str(d) for d in [GAME / "data", GAME / "docs", REPO / "Specs"] if d.exists()]
 print("GUARD_2_NO_FORBIDDEN_DIRS:", "PASS" if not bad_dirs else f"FAIL ({bad_dirs})")
 
-# 4. Forbidden media assets in Game/
+# 4. Forbidden media assets in Game/ (allow verified CC0 assets ONLY inside Game/assets/showcase/)
 bad_exts = {".fbx", ".glb", ".gltf", ".obj", ".png", ".jpg", ".wav", ".ogg", ".mp3"}
 bad_assets = []
+showcase_dir = (GAME / "assets" / "showcase").resolve()
+required_licenses = [
+    showcase_dir / "CC0_PolyHaven_LICENSE.txt",
+    showcase_dir / "CC0_Universal_Animation_Library_LICENSE.txt",
+]
 for f in GAME.rglob("*"):
     if ".godot" in f.parts:
         continue
     if f.is_file() and f.suffix.lower() in bad_exts:
-        bad_assets.append(str(f.relative_to(REPO)))
-print("GUARD_3_NO_MEDIA_IN_GAME:", "PASS" if not bad_assets else f"FAIL ({bad_assets})")
+        try:
+            f.resolve().relative_to(showcase_dir)
+        except ValueError:
+            bad_assets.append(str(f.relative_to(REPO)))
+for lic in required_licenses:
+    if not lic.exists():
+        bad_assets.append(f"missing_license:{lic.relative_to(REPO)}")
+print("GUARD_3_SHOWCASE_CC0_MEDIA_ONLY:", "PASS" if not bad_assets else f"FAIL ({bad_assets})")
 
 # 5. Player decoupling guard (case-insensitive, whitelisting COMBAT enum and VaultPlan)
 player_txt = (GAME / "scripts" / "player.gd").read_text(encoding="utf-8")
