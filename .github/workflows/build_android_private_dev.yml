@@ -200,9 +200,9 @@ jobs:
               sys.exit(1)
           '
 
-          echo "Guard 5: Ensure chunks and chunk_lab have zero shadow_enabled lights"
-          if grep -RqiE 'shadow_enabled\s*=\s*true' Game/chunks/*.tscn Game/scenes/chunk_lab.tscn; then
-            echo "::error::shadow_enabled=true found in chunk scenes or chunk_lab.tscn"
+          echo "Guard 5: Ensure chunks, chunk_lab, and fight_test_arena have zero shadow_enabled lights"
+          if grep -RqiE 'shadow_enabled\s*=\s*true' Game/chunks/*.tscn Game/scenes/chunk_lab.tscn Game/scenes/fight_test_arena.tscn; then
+            echo "::error::shadow_enabled=true found in chunk scenes, chunk_lab.tscn, or fight_test_arena.tscn"
             exit 1
           fi
           echo "All repository and decoupling guards passed."
@@ -228,8 +228,17 @@ jobs:
           echo "=== Vault Sensor Suite (S2) ==="
           godot --headless --fixed-fps 60 --path Game -s res://tests/test_vault_sensor.gd 2>&1 | tee ci_logs/test_vault_sensor.log
 
+          echo "=== Player Vault Suite (S3) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_player_vault.gd 2>&1 | tee ci_logs/test_player_vault.log
+
+          echo "=== Fight Gate Suite (S4) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_fight_gate.gd 2>&1 | tee ci_logs/test_fight_gate.log
+
           echo "=== Chunk Lab Smoke Boot ==="
           godot --headless --path Game res://scenes/chunk_lab.tscn --quit 2>&1 | tee ci_logs/chunk_lab_boot.log
+
+          echo "=== Fight Arena Smoke Boot ==="
+          godot --headless --path Game res://scenes/fight_test_arena.tscn --quit 2>&1 | tee ci_logs/fight_arena_boot.log
 
       - name: Stamp build_info.json & export PRIVATE_DEV debug APK
         shell: bash
