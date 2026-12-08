@@ -148,6 +148,24 @@ func _run_tests() -> void:
 	var steer_intent: Vector2 = touch_input.call("get_move_intent")
 	_check(steer_intent.y < -0.5 and absf(steer_intent.x) < 0.05, "04_touch_left_relative_stick_steers", "intent=%s" % str(steer_intent))
 
+	# Free-mode default: right drag orbits camera immediately with ZERO swipes and non-inverted Y
+	captured_swipes.clear()
+	captured_looks.clear()
+	touch_input.call("set_escape_swipes_enabled", false)
+	touch_input.set("look_channel_enabled", true)
+	var t_free_lk := _next_ms(300)
+	touch_input.call("inject_event", _make_touch(1, right_origin, true), t_free_lk)
+	touch_input.call("inject_event", _make_drag(1, right_origin + Vector2(30.0, -40.0), Vector2(30.0, -40.0)), t_free_lk + 40)
+	touch_input.call("inject_event", _make_touch(1, right_origin + Vector2(30.0, -40.0), false), t_free_lk + 70)
+	_check(
+		captured_swipes.is_empty() and captured_looks.size() >= 1 and captured_looks[0].x > 0.0 and captured_looks[0].y > 0.0,
+		"58_free_mode_right_drag_orbits_without_swipes",
+		"swipes=%d looks=%s" % [captured_swipes.size(), str(captured_looks)]
+	)
+
+	# Enable escape swipes specifically for Escape swipe recognition & jitter calibration tests
+	touch_input.call("set_escape_swipes_enabled", true)
+
 	var cardinal_angles := [-PI * 0.5, PI * 0.5, PI, 0.0]
 	var cardinal_vecs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
 	var rng := RandomNumberGenerator.new()
@@ -203,8 +221,9 @@ func _run_tests() -> void:
 	touch_input.call("inject_event", _make_touch(0, left_origin, false), t_cross + 40)
 
 	touch_input.call("set_ignore_rects", saved_ignore_rects)
+	touch_input.call("set_escape_swipes_enabled", false)
 
-	# 4. camera_look suppressed when look_channel_enabled == false, emits on slow right drag when true
+	# 4. camera_look suppressed when look_channel_enabled == false, emits on right drag when true
 	touch_input.set("look_channel_enabled", false)
 	captured_looks.clear()
 	var t_lk1 := _next_ms(300)
@@ -222,7 +241,7 @@ func _run_tests() -> void:
 	touch_input.call("inject_event", _make_drag(1, right_origin + Vector2(28.0, 6.0), Vector2(16.0, 2.0)), t_lk2 + 460)
 	touch_input.call("inject_event", _make_touch(1, right_origin + Vector2(28.0, 6.0), false), t_lk2 + 500)
 	_check(captured_looks.size() >= 1, "13_touch_camera_look_emits_when_enabled", "count=%d" % captured_looks.size())
-	touch_input.set("look_channel_enabled", false)
+	touch_input.set("look_channel_enabled", true)
 
 	# 5. clear_all_touches() + NOTIFICATION_APPLICATION_FOCUS_OUT
 	var t_clr := _next_ms(300)
@@ -278,11 +297,18 @@ func _run_tests() -> void:
 	await _pump_physics(30)
 	_check(int(player.call("get_locomotion_state")) == PlayerScript.LocomotionState.SPRINTING, "22_player_state_sprinting_at_full_intent")
 
-	# SLIDING preempts SPRINTING
+	# SLIDING preempts SPRINTING + visibly squashes & tilts PlayerVisual
 	var slide_ok: bool = bool(player.call("request_action", PlayerScript.ActionIntent.SLIDE))
 	await _pump_physics(2)
 	_check(slide_ok and int(player.call("get_locomotion_state")) == PlayerScript.LocomotionState.SLIDING, "23_player_state_sliding_preempts_sprint")
-	await _pump_physics(40)
+	await _pump_physics(8)
+	var p_vis: Node3D = player.get_node_or_null("PlayerVisual") as Node3D
+	_check(
+		p_vis != null and p_vis.scale.y < 0.72 and p_vis.rotation.x > 0.25,
+		"59_player_visual_squashes_and_tilts_on_slide",
+		"scale=%s rot=%s" % [str(p_vis.scale if p_vis else Vector3.ZERO), str(p_vis.rotation if p_vis else Vector3.ZERO)]
+	)
+	await _pump_physics(34)
 
 	# DODGING preempts MOVING/SPRINTING
 	player.call("teleport", Vector3(0.0, 0.1, 3.0), 0.0)
@@ -342,13 +368,30 @@ func _run_tests() -> void:
 	router.set_physics_process(true)
 	touch_input.call("clear_all_touches")
 	player.call("teleport", Vector3(0.0, 0.1, -18.0), 0.0)
+	camera.set("_yaw", 0.0)
 	camera.call("set_profile", CameraRigScript.ProfileId.EXPLORATION, 0.0)
+	_check(int(camera.call("get_yaw_mode")) == CameraRigScript.YawMode.MANUAL, "60_exploration_defaults_to_manual_yaw_mode")
+
+	# Verify left-stick diagonal steering in MANUAL never rotates camera yaw
+	var yaw_manual_before: float = float(camera.call("get_yaw"))
+	var t_man_l := _next_ms(300)
+	touch_input.call("inject_event", _make_touch(0, left_origin, true), t_man_l)
+	touch_input.call("inject_event", _make_drag(0, left_origin + Vector2(90.0, -90.0), Vector2(90.0, -90.0)), t_man_l + 10)
+	await _pump_physics(20)
+	touch_input.call("clear_all_touches")
+	_check(
+		absf(float(camera.call("get_yaw")) - yaw_manual_before) < 0.001,
+		"61_left_stick_never_rotates_camera_in_manual_mode",
+		"before=%.4f after=%.4f" % [yaw_manual_before, float(camera.call("get_yaw"))]
+	)
+
 	camera.call("set_yaw_mode", CameraRigScript.YawMode.FOLLOW)
 	await _pump_physics(6)
 
 	var half_w: float = float(tuning.call("get_float", "escape.half_width", 7.0))
 	router.call("set_mode", PlayerScript.GameplayMode.ESCAPE)
 	_check(int(camera.call("get_yaw_mode")) == CameraRigScript.YawMode.FIXED, "34_escape_enforces_fixed_yaw_mode")
+	_check(bool(touch_input.get("escape_swipes_enabled")) and not bool(touch_input.get("look_channel_enabled")), "62_escape_mode_enables_swipes_and_disables_look")
 
 	# Steer full right during ESCAPE auto-run along clear corridor (-Z)
 	var t_esc_r := _next_ms(300)
@@ -411,6 +454,19 @@ func _run_tests() -> void:
 		"42_camera_get_look_ray_normalized_and_50m"
 	)
 
+	var yaw_enabled_before: float = float(camera.call("get_yaw"))
+	var pitch_enabled_before: float = float(camera.call("get_pitch_deg"))
+	camera.call("apply_look_delta", Vector2(25.0, 10.0))
+	var yaw_enabled_after: float = float(camera.call("get_yaw"))
+	var pitch_enabled_after: float = float(camera.call("get_pitch_deg"))
+	_check(
+		absf(yaw_enabled_after - yaw_enabled_before) > 0.1 and pitch_enabled_after > pitch_enabled_before,
+		"63_camera_apply_look_delta_rotates_yaw_and_pitch_when_enabled",
+		"yaw=%.2f->%.2f pitch=%.2f->%.2f" % [yaw_enabled_before, yaw_enabled_after, pitch_enabled_before, pitch_enabled_after]
+	)
+
+	var orig_debug_look: bool = bool(tuning_vals.get("camera.debug_look_enabled", true))
+	tuning_vals["camera.debug_look_enabled"] = false
 	var yaw_before: float = float(camera.call("get_yaw"))
 	var pitch_before: float = float(camera.call("get_pitch_deg"))
 	camera.call("apply_look_delta", Vector2(25.0, 10.0))
@@ -419,6 +475,7 @@ func _run_tests() -> void:
 		and is_equal_approx(float(camera.call("get_pitch_deg")), pitch_before),
 		"43_camera_apply_look_delta_ignored_when_debug_look_disabled"
 	)
+	tuning_vals["camera.debug_look_enabled"] = orig_debug_look
 
 	# 9. SafeAreaLayout & DebugOverlay: 8 buttons >= 96x96, non-overlapping in safe rect, RES presets, watermark
 	await _pump_process(2)
@@ -489,7 +546,8 @@ func _run_tests() -> void:
 		"avg=%.2f p95=%.2f verdict=%s" % [perf_avg, perf_p95, perf_verdict]
 	)
 
-	# SwipeTest 50-swipe harness
+	# SwipeTest 50-swipe harness (must run cleanly even while in EXPLORATION mode via override)
+	router.call("set_mode", PlayerScript.GameplayMode.EXPLORATION)
 	swipe_test.call("start_test", 50)
 	_check(bool(swipe_test.call("is_running")), "53_swipe_test_started")
 	for _t in range(50):
@@ -508,6 +566,7 @@ func _run_tests() -> void:
 	var sw_passed: int = int(sw_summary.get("passed", 0))
 	var sw_total: int = int(sw_summary.get("total", 0))
 	_check(not bool(swipe_test.call("is_running")) and sw_total == 50 and sw_passed >= 47, "54_swipe_test_50_harness_passes_ge_47", "passed=%d/%d" % [sw_passed, sw_total])
+	_check(not bool(touch_input.call("is_escape_swipes_active")), "64_swipe_test_finish_restores_free_mode_look")
 
 	# RELOAD preserves /root/Perf autoload and completes reload check
 	var reloads_before: int = int(perf.call("get_reload_count"))

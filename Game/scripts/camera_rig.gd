@@ -2,7 +2,7 @@ class_name CameraRig
 extends Node3D
 
 enum ProfileId { EXPLORATION, ESCAPE, COMBAT, HORROR }
-enum YawMode { FOLLOW, FIXED }
+enum YawMode { FOLLOW, FIXED, MANUAL }
 
 signal profile_changed(old_id: int, new_id: int)
 
@@ -24,7 +24,7 @@ const _DEFAULT_PROFILES := {
 		"fov": 70.0,
 		"follow_rate": 8.0,
 		"yaw_rate": 5.0,
-		"yaw_mode": "FOLLOW",
+		"yaw_mode": "MANUAL",
 		"look_ahead_distance": 0.0,
 		"look_ahead_speed_ref": 6.0,
 		"look_ahead_rate": 4.0,
@@ -56,7 +56,7 @@ const _DEFAULT_PROFILES := {
 		"fov": 62.0,
 		"follow_rate": 10.0,
 		"yaw_rate": 8.0,
-		"yaw_mode": "FOLLOW",
+		"yaw_mode": "MANUAL",
 		"look_ahead_distance": 0.0,
 		"look_ahead_speed_ref": 6.0,
 		"look_ahead_rate": 4.0,
@@ -72,7 +72,7 @@ const _DEFAULT_PROFILES := {
 		"fov": 58.0,
 		"follow_rate": 6.0,
 		"yaw_rate": 4.0,
-		"yaw_mode": "FOLLOW",
+		"yaw_mode": "MANUAL",
 		"look_ahead_distance": 0.0,
 		"look_ahead_speed_ref": 6.0,
 		"look_ahead_rate": 4.0,
@@ -85,7 +85,7 @@ var _target_velocity: Vector3 = Vector3.ZERO
 var _target_intent: Vector2 = Vector2.ZERO
 
 var _profile_id: int = ProfileId.EXPLORATION
-var _yaw_mode: int = YawMode.FOLLOW
+var _yaw_mode: int = YawMode.MANUAL
 var _yaw: float = 0.0
 var _pitch_deg: float = -14.0
 
@@ -227,10 +227,13 @@ func get_look_ahead_offset() -> Vector3:
 
 
 func toggle_yaw_mode() -> int:
-	if _yaw_mode == YawMode.FOLLOW:
-		_yaw_mode = YawMode.FIXED
-	else:
-		_yaw_mode = YawMode.FOLLOW
+	match _yaw_mode:
+		YawMode.MANUAL:
+			_yaw_mode = YawMode.FOLLOW
+		YawMode.FOLLOW:
+			_yaw_mode = YawMode.FIXED
+		_:
+			_yaw_mode = YawMode.MANUAL
 	return _yaw_mode
 
 
@@ -244,7 +247,13 @@ func get_yaw_mode() -> int:
 
 
 func yaw_mode_name() -> String:
-	return "FIXED" if _yaw_mode == YawMode.FIXED else "FOLLOW"
+	match _yaw_mode:
+		YawMode.FIXED:
+			return "FIXED"
+		YawMode.MANUAL:
+			return "MANUAL"
+		_:
+			return "FOLLOW"
 
 
 func get_camera() -> Camera3D:
@@ -432,9 +441,13 @@ func _copy_profile(src: CameraProfile) -> CameraProfile:
 
 
 func _parse_yaw_mode(mode_name: String) -> int:
-	if mode_name.to_upper() == "FIXED":
-		return YawMode.FIXED
-	return YawMode.FOLLOW
+	match mode_name.to_upper():
+		"FIXED":
+			return YawMode.FIXED
+		"MANUAL":
+			return YawMode.MANUAL
+		_:
+			return YawMode.FOLLOW
 
 
 func _is_debug_look_enabled() -> bool:

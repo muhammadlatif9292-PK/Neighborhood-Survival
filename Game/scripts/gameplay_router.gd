@@ -35,6 +35,7 @@ func bind(p_input: TouchInput, p_player: Player, p_camera: CameraRig) -> void:
 			_camera.set_yaw_mode(CameraRig.YawMode.FIXED)
 		else:
 			_player.clear_movement_constraint()
+		_sync_input_routing(mode)
 
 
 func _exit_tree() -> void:
@@ -82,8 +83,24 @@ func set_mode(mode: int) -> bool:
 				_camera.set_yaw_mode(_saved_yaw_mode)
 				_has_saved_yaw_mode = false
 
+	_sync_input_routing(mode)
 	mode_routed.emit(mode)
 	return true
+
+
+func _sync_input_routing(mode: int) -> void:
+	if _input == null:
+		return
+	var is_escape := (mode == Player.GameplayMode.ESCAPE)
+	_input.set_escape_swipes_enabled(is_escape)
+	if is_escape:
+		_input.look_channel_enabled = false
+	else:
+		var tuning := _get_tuning()
+		var look_en := true
+		if tuning != null and tuning.has_method("get_bool"):
+			look_en = bool(tuning.call("get_bool", "touch.look_channel_enabled", true))
+		_input.look_channel_enabled = look_en
 
 
 func cycle_mode() -> int:
