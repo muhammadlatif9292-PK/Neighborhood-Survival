@@ -249,6 +249,11 @@ jobs:
           echo "=== Combat Foundation Smoke Boot ==="
           godot --headless --path Game res://scenes/combat_foundation_test.tscn --quit 2>&1 | tee ci_logs/combat_foundation_boot.log
 
+          echo "=== Combat Loop Suite (S8) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_combat_loop.gd 2>&1 | tee ci_logs/test_combat_loop.log
+
+          echo "=== Combat Loop Smoke Boot ==="
+          godot --headless --path Game res://scenes/combat_loop_test.tscn --quit 2>&1 | tee ci_logs/combat_loop_boot.log
       - name: Stamp build_info.json & export PRIVATE_DEV debug APK
         shell: bash
         run: |
