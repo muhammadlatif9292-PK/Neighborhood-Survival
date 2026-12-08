@@ -1,11 +1,11 @@
 # TASK CARD: TASK_002B — Escape Run Chunks, Vaulting & Gated Fight Trigger
 
 - **Task ID**: `TASK_002B`
-- **Current State**: `PLANNING` (`HANDOFF_01_CLAUDE_SPEC.md` prepared; **strictly gated behind Owner push/CI APK + `TECNO BG6` physical acceptance of `TASK_002A`**)
+- **Current State**: `STAGE_A_COMPLETE` (**Stage A verified & frozen on `task/002b-escape-run-chunks`; Stage B strictly gated behind Owner CI APK + physical `TECNO BG6` acceptance of frozen `TASK_002A` (`e8e9c41`)**)
 - **Priority / Phase**: Milestone 02 / Phase 3 (`NEXT-3`)
-- **Depends On**: Accepted `task/002a-greybox-controller` merged after CI + `TECNO BG6` real-device sign-off (`BUILD_REPORT_002A.md`)
+- **Depends On**: Accepted `task/002a-greybox-controller` @ `e8e9c41` (`milestone-01-002a-e8e9c41`) after CI + `TECNO BG6` real-device sign-off (`BUILD_REPORT_002A_TEMPLATE.md`)
 - **Created Date**: `2026-12-08`
-- **Owner Approval Required**: `YES` (after `TASK_002A` real-device acceptance)
+- **Owner Approval Required**: `YES` (Stage B blocked until `TASK_002A` real-device acceptance passes)
 
 ---
 
@@ -46,4 +46,5 @@ Extend the verified `TASK_002A` shared controller baseline (`Player`, `CameraRig
 ---
 
 ## 5. Handoff Status
-- Ready to send `HANDOFF_01_CLAUDE_SPEC.md` to Claude immediately after `TASK_002A` passes GitHub Actions APK export + Owner's physical `TECNO BG6` test.
+- **Stage A (`IMPLEMENTED_AND_VERIFIED`, `2026-12-08`):** Claude specification (`RESPONSE_02_CLAUDE_SPECIFICATION.md`), DeepSeek spec audit (`RESPONSE_03_DEEPSEEK_AUDIT.md`), Gemini 4 Neon High Micro-Batches `A1–A7`, Suite `S1` (`46/46` read-only PASS), Suite `S2` (`50/50` PASS), `002A` baseline (`84/84` PASS), `chunk_lab.tscn` ANGLE GL Compatibility boot (`EXIT 0`), all `10/10` local repo/decoupling guards (`0` diff vs `milestone-01-002a-e8e9c41` on protected `002A` files), and DeepSeek Stage A audit (**`PASS_STAGE_A`**, `RESPONSE_04_DEEPSEEK_VERIFICATION.md`) completed on branch `task/002b-escape-run-chunks`.
+- **Stage B (`DEFERRED_AWAITING_DEVICE_GATE`):** `player.gd` deterministic vaulting (`begin_vault`, `S3`), `FightGate` (`S4`), `fight_test_arena.tscn`, and `GameplayRouter` integration unlock ONLY after Owner tests frozen `TASK_002A` (`e8e9c41`) on `TECNO BG6`.
