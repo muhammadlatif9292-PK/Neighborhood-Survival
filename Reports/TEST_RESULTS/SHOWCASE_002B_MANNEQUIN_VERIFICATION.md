@@ -2,6 +2,7 @@
 
 - **Branch:** `showcase/002b-cc0-mannequin`
 - **Base Commit:** `c1bf0dad014ecf258f8b108c555364f7bfd1397d` (clean Stage B `task/002b-escape-run-chunks` baseline; zero `TASK_003` commits inherited)
+- **CI Build Commit:** `9f4c86fcad1ab409e6ed9be5a751723c2705df24` (workflow edit `748e5b33bde11f9eafdce8e31ff089f924032810`)
 - **Isolation Status:** **STRICT ISOLATION VERIFIED** (`FROZEN_DIFF=[]` on `Game/scripts/player.gd`, `Game/scripts/touch_input.gd`, `Game/scripts/camera_rig.gd`, `Game/scripts/gameplay_router.gd`, `Game/scripts/main.gd`, `Game/scripts/debug_overlay.gd`, `Game/configuration/tuning.json`, `Game/chunks/*`, `Game/scripts/vault/*`, `Game/scripts/fight/*`, `Game/scenes/main.tscn`)
 
 ## CC0 Visual Assets Staged (`Game/assets/showcase/`)
@@ -41,5 +42,11 @@ Total verified showcase assets: `38` files, `16,982,527` bytes (`~16.20 MB`), ac
 | ANGLE Scene Boots (`--rendering-driver opengl3`) | `main.tscn`, `chunk_lab.tscn`, `fight_test_arena.tscn` | All `EXIT=0` |
 | `Studio_Pipeline/04_TESTING/verify_all_guards.py` | Showcase-scoped Guard 3 + Stage A/B Guards 1–9 | `ALL_LOCAL_REPO_GUARDS: PASS` |
 
-## Pending CI Deliverable
-- Remote `showcase/002b-cc0-mannequin` CI APK (`Builds/ns_showcase_mannequin_<sha7>.apk`) via GitHub Actions `build_android_private_dev.yml`.
+## CI Deliverable (`GitHub Actions Run 48029011251` — `success`)
+- **CI URL:** `https://github.com/muhammadlatif9292-PK/Neighborhood-Survival/actions/runs/48029011251`
+- **Artifact:** `ns-showcase-mannequin-9f4c86fcad1ab409e6ed9be5a751723c2705df24`
+- **Local Download:** `Builds/ns_showcase_mannequin_9f4c86f.apk` (`44,254,542` bytes / `42.20 MiB`)
+- **SHA-256:** `3D7D00A4E931997543E46A7AFFA4F8CCEE40E9561C6E1B6B767FD530DCAD9BA1`
+- **Manifest & Signing:** `com.neighborhood.survival.privatedev`, `arm64-v8a`, `apksigner` v1/v2/v3 verified (`Number of signers: 1`), `profile: SHOWCASE_CC0_MANNEQUIN`
+- **Ubuntu CI Suites (`262/262 passed, 0 failed`):** `tuning_schema_test` (`30/30`), `headless_test` (`65/65`, `SWIPE_TEST_SUMMARY passed=50/50`), `test_chunk_run` (`46/46`), `test_vault_sensor` (`50/50`), `test_player_vault` (`21/21`), `test_fight_gate` (`35/35`), `test_showcase_visuals` (`15/15`).
+- **Recommendation:** **Visual showcase APK ONLY** for Owner aesthetic preview after `TECNO BG6` greybox acceptance of `ns_private_dev_4fd3b36.apk`. **Do NOT merge `showcase/002b-cc0-mannequin` into `task/002b-escape-run-chunks` or `task/003-combat-foundation`** without profiling draw calls & VRAM on the real `TECNO BG6`.
