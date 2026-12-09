@@ -1,0 +1,839 @@
+# NEIGHBORHOOD SURVIVAL — MASTER PROJECT INTELLIGENCE, FORENSIC AUDIT, GAME DESIGN RECONCILIATION & DEVELOPMENT ROADMAP
+
+## ROLE
+
+You are acting as the combined:
+
+- Principal Game Director
+- Senior Godot 4.3 Gameplay Architect
+- Lead GDScript Engineer
+- Game Design Director
+- Narrative and World-Building Designer
+- Mobile Game UX and Controls Specialist
+- Technical QA and Performance Auditor
+- Documentation and Project Continuity Manager
+
+You are working on an existing game, not starting a new project.
+
+Your task is to deeply inspect the attached `survival.zip`, understand the actual state of the game, reconcile its implementation with the latest Owner-approved creative and technical decisions, identify everything that is incomplete or inconsistent, and produce a complete and practical development blueprint.
+
+You must be exceptionally careful with existing architecture, creative intent, project history, mobile controls and unresolved design decisions.
+
+**Your objective is to understand the project completely before recommending changes.**
+
+Do not simply generate a generic game-development checklist.
+
+---
+
+# PART 1 — PROJECT IDENTITY AND CURRENT OWNER DIRECTION
+
+The project is called **Neighborhood Survival**. Its final working title is still open.
+
+It is an Android third-person survival-action game made with:
+
+- Godot 4.3.
+- GDScript.
+- GL Compatibility renderer.
+- Target device: TECNO Spark Go 2024 (BG6), Android 13.
+- Target performance: approximately 30 FPS.
+- Limited hardware and development budget.
+- CC0 or appropriately licensed assets.
+- AI-assisted development with GitHub and automated CI.
+
+The game is being developed by an individual first-time game developer using AI assistance. Avoid enterprise architecture, excessive abstraction, unnecessary subsystems, expensive dependencies and unrealistic production requirements.
+
+The intended quality is ambitious, but the implementation must remain practical.
+
+## 1.1 The protagonist — Hamad
+
+The protagonist is based on the Owner.
+
+- Name used in ordinary dialogue: Hamad.
+- Full real name: Muhammad Hamad Latif.
+- Age: 18.
+- Appearance: beard and moustache; mature-looking, appearing older than his age.
+- Height: approximately 170 cm.
+- Weight: approximately 75–80 kg.
+- Physically strong, gym-trained and interested in physical fitness.
+- A student.
+- Curious, creative and highly enthusiastic about AI, which he has been exploring for approximately one year.
+- Comfortable learning, experimenting and solving practical problems.
+
+His father is a carpenter. His home environment includes carpentry tools, mechanical tools and equipment.
+
+Different people address him naturally in different ways:
+- Hamad
+- Mashra
+- Bayi
+- Bayya
+- Qari
+
+These are alternative forms of address according to the speaker and situation. Do not force every character to use every name.
+
+His character should combine physical ability, curiosity, observation, creativity and practical problem-solving.
+
+Do not turn his real-life background into an exaggerated superhero biography.
+
+## 1.2 The dream-world and setting
+
+The story takes place primarily in ONE dream-world with an American/European-inspired environment.
+
+Hamad's familiar real-life bedroom appears intact and recognisable inside this dream-world.
+
+It has somehow become part of this unfamiliar setting.
+
+Important story logic:
+
+- The bedroom is familiar, peaceful and intact.
+- The bedroom is not ruined or destroyed.
+- It is not necessary to recreate the user's village.
+- There is no separate village map or required village-to-city travel sequence.
+- Do not impose a local Pakistani muhalla/neighbourhood layout.
+- The environment outside has its own American/European-inspired architecture, streets, buildings and atmosphere.
+- Hamad initially accepts this world as his home and does not know he is dreaming.
+- He should not immediately understand the unusual geography or explain it to the player.
+
+This is a dream-world with its own reality, not a literal geographical recreation of Hamad's everyday surroundings.
+
+## 1.3 The infection concept
+
+The current creative direction is:
+
+- Infected adults are severely affected.
+- Children are also infected, but only mildly.
+- All children, including the first child in the prologue, are mildly infected.
+- The children's infection is significantly different from the adult condition.
+- Infected adults do not target the mildly infected children under the current established world rule.
+- Infected adults are a threat to Hamad, not to these children.
+- An antidote is the intended direction for curing infected children, but its actual discovery, availability, application and timing remain open.
+
+The possible origin of the catastrophe is unresolved.
+
+Potential interpretations include:
+- Natural or environmental catastrophe.
+- A disease or outbreak.
+- Human wrongdoing and moral corruption.
+- A supernatural phenomenon.
+- A possible divine-judgement interpretation.
+
+Do not confirm any one explanation as the truth.
+
+Do not imply that all infected adults were evil or deserved their condition. The story must preserve moral complexity.
+
+Separate observable facts, characters' beliefs and the deeper mystery.
+
+## 1.4 The children and their identity
+
+The children are based on real children known to Hamad.
+
+The intended audio direction is:
+
+- Their actual recorded Pashto voices.
+- English subtitles for the player.
+- Their natural personalities, humour and manner of speaking.
+- Appropriate consent from their parents or guardians for recording and distribution, and the children's age-appropriate willingness to participate.
+
+Their exact names, identities, recorded lines, appearances and individual roles must be documented carefully.
+
+Children are protected characters.
+
+The player must never be able to hurt or kill them.
+
+Existing safety systems must enforce protection across all relevant attack and damage routes.
+
+Do not use real children's recordings or identifying assets until the appropriate permissions are obtained.
+
+---
+
+# PART 2 — REQUIRED PROJECT FORENSIC AUDIT
+
+Read and inspect the attached ZIP thoroughly.
+
+Do not rely on filenames alone.
+
+Inspect the actual implementation, scene hierarchy, project configuration, scripts, tests, workflows, documentation and reports.
+
+## 2.1 Archive integrity and inventory
+
+First establish:
+
+- Archive root and folder structure.
+- Godot project location.
+- All important source directories.
+- Scripts and scenes.
+- Configuration and tuning files.
+- Existing test files.
+- GitHub Actions workflows.
+- Documentation and decision records.
+- Build reports and verification reports.
+- Companion dashboard source, if present.
+- Asset inventory and licence evidence.
+- Generated files, caches and temporary content.
+
+Explicitly identify:
+
+- `.godot` cache files.
+- APKs and generated build outputs.
+- Missing `.git` directory or repository history.
+- Missing branches or remote metadata.
+- Files that appear to belong to different project generations.
+
+Do not confuse an archive snapshot with the complete live repository.
+
+If the ZIP does not contain Git history, state that the exact current branch and HEAD cannot be independently established from the archive.
+
+Do not invent a current commit.
+
+## 2.2 Actual technical architecture
+
+Inspect the actual Godot 4.3 project and build a technical map.
+
+Examine:
+
+- `project.godot`.
+- Main scene.
+- Player scene.
+- Player controller.
+- Touch input.
+- CameraRig.
+- GameplayRouter.
+- SafeAreaLayout.
+- DebugOverlay and other HUD systems.
+- Escape-run chunk management.
+- Vault sensing and movement.
+- FightGate and arena transitions.
+- CombatRouter.
+- DummyThreatAgent.
+- CombatHitCheck.
+- CombatTarget.
+- SafetyTargetFilter.
+- DamagePacket and DamageResult.
+- AttackTokenPool.
+- EncounterController.
+- Tuning system.
+- Performance logging.
+- Prayer schedule and save contracts.
+- Showcase-specific systems.
+
+Identify exact class names, signal definitions, function signatures, autoloads, scene relationships and public APIs.
+
+For every important subsystem explain:
+
+1. What it does.
+2. What calls it.
+3. What it depends on.
+4. Which systems it must not directly control.
+5. Whether it is implemented, tested and integrated.
+
+Do not invent an API when an existing one can be reused.
+
+## 2.3 Controls and HUD — especially important
+
+The Owner has corrected the older global control description.
+
+The intended mode-specific input design is:
+
+### Free Mode / Exploration
+
+- Left thumb: relative-drag movement for walking and running.
+- Right thumb: drag to rotate camera and control the direction Hamad faces.
+- Movement direction is interpreted relative to the camera direction.
+- Escape Run directional swipes must NOT be active in ordinary Free Mode.
+
+### Escape Run
+
+- Left thumb: lateral steering.
+- Right-hand directional swipes are used for escape actions:
+  - Up: Jump/Vault.
+  - Down: Slide.
+  - Left: Dodge Left.
+  - Right: Dodge Right.
+- Automatic forward movement and the established Escape movement constraints remain.
+- Fight button appears when eligible and follows the existing FightGate.
+
+### Combat
+
+Inspect the existing code and distinguish what already works from what is missing.
+
+Do not assume that Escape Run directional swipes are automatically valid combat controls.
+
+The combat input design must be considered separately:
+- Movement.
+- Camera orientation.
+- Hand-to-hand attack.
+- Pipe attack.
+- Revolver aiming.
+- Revolver firing.
+- Escape.
+- Interaction.
+
+Make recommendations that work with mobile two-thumb controls and preserve the established Free Mode behaviour.
+
+### Contextual interaction and HUD
+
+Inspect:
+- Button positions.
+- Safe-area handling.
+- Minimum touch sizes.
+- Multi-touch behaviour.
+- Touch exclusion rectangles.
+- Mode switching.
+- Camera control.
+- Focus loss and pause/resume.
+- Stale-touch cancellation.
+
+Investigate whether multiple HUD layers can overwrite one another's touch-exclusion rectangles.
+
+The contextual HUD, combat HUD and DebugOverlay must coexist without stealing movement or camera touches.
+
+Do not redesign the HUD merely for appearance. First understand the existing design and the Owner's intentions.
+
+Produce a complete mode-by-mode control table.
+
+## 2.4 Combat and safety audit
+
+Examine the actual TASK_003 and TASK_004 implementation.
+
+Verify:
+
+- Whether attacks really reach CombatTarget.
+- Whether damage uses the established contracts.
+- Whether all relevant pathways use SafetyTargetFilter.
+- Whether AttackTokenPool works correctly.
+- Whether DummyThreatAgent has the expected lifecycle.
+- Whether encounter completion is exactly once.
+- Whether the arena return path works.
+- Whether any code bypasses the intended architecture.
+- Whether player.gd still respects its strict decoupling guard.
+
+Separate working foundation components from gameplay experiences that are still missing.
+
+## 2.5 CI and test audit
+
+Inspect the actual GitHub Actions workflows and test files.
+
+For every claimed test result determine whether it is supported by:
+
+- Test source code.
+- A recorded local report.
+- A recorded CI report.
+- An actual workflow execution result.
+- A physical-device acceptance record.
+
+These are different levels of verification.
+
+Do not claim a test passed merely because its test file exists.
+
+Specifically inspect whether the TASK_004 combat-loop tests are actually included in the active CI workflow.
+
+Inspect:
+- Godot import.
+- Headless tests.
+- Regression suites.
+- Architecture guards.
+- Android export.
+- APK metadata.
+- ABI.
+- Package ID.
+- Artifact naming.
+- Performance and memory constraints.
+
+Identify missing CI steps and recommend low-cost improvements.
+
+The project must remain suitable for TECNO Spark Go 2024 and its hardware limitations.
+
+---
+
+# PART 3 — COMPLETE GAME DESIGN AND CREATIVE BIBLE
+
+The technical repository is not the complete game.
+
+Develop a comprehensive creative inventory of the game as it currently stands.
+
+Clearly distinguish:
+
+- Owner-approved decisions.
+- Implemented systems.
+- Ideas under consideration.
+- Your own creative suggestions.
+- Decisions that require Owner approval.
+
+## 3.1 Game identity and experience
+
+Describe what kind of game Neighborhood Survival is.
+
+Evaluate its intended identity as a combination of:
+
+- Third-person action survival.
+- Hand-to-hand combat and shooting.
+- Parkour and traversal.
+- Escape sequences.
+- Indoor and outdoor horror.
+- Investigation and mystery.
+- Character interaction.
+- Safe-area development and restoration.
+- Personal and emotional storytelling.
+- Prayer and ordinary life.
+
+Identify which experiences should be its strongest differentiators.
+
+Do not reduce the game to an ordinary zombie shooter or an endless runner.
+
+## 3.2 Story architecture
+
+Organise all known story facts.
+
+Develop:
+- The opening premise.
+- Dream logic.
+- Hamad's motivations and behaviour.
+- The bedroom and its contrast with the outside world.
+- The outbreak and infection mystery.
+- The infected adults and children.
+- The first-child encounter.
+- The wider story possibilities.
+- Character relationships.
+- Environmental storytelling.
+- Future narrative opportunities.
+
+Do not invent an ending.
+
+The ending and its exact emotional meaning must remain open.
+
+## 3.3 The intended opening sequence
+
+The current intended sequence is:
+
+1. Hamad wakes in his familiar, intact bedroom within the dream-world.
+2. Morning/Fajr atmosphere and appropriate prayer-related opening.
+3. He leaves the bedroom.
+4. He explores a ruined but initially empty street.
+5. He approaches a corner and discovers the first real infected threat.
+6. Hand-to-hand combat begins.
+7. His health decreases as danger escalates.
+8. An ESCAPE prompt becomes available.
+9. He escapes and finds a bandage.
+10. He notices a mildly infected child and approaches to help.
+11. Infected adults continue pursuing Hamad while ignoring the child.
+12. He finds an old revolver and limited ammunition.
+13. The revolver has a visibly rust-stiffened or seized mechanism.
+14. The child has a machine-oil bottle and playfully refuses to hand it over.
+15. The playful chase happens while infected adults threaten Hamad.
+16. Hamad eventually gets the bottle.
+17. A short, stylised fictional maintenance interaction makes the revolver usable.
+18. Hamad fires a few rounds at nearby infected.
+19. The revolver runs out of ammunition.
+20. Hamad obtains a hollow steel pipe and can continue fighting or escape.
+21. The immediate area is defended, but the wider world is not made completely safe.
+
+This is the current creative direction, not a final screenplay.
+
+Improve pacing and cinematic presentation through suggestions, but do not silently alter the approved sequence.
+
+## 3.4 The first child interaction
+
+Give this interaction special attention.
+
+It should reveal the world's infection rules through action:
+
+Hamad initially assumes he must rescue a helpless child. However, the child is mildly infected and does not share Hamad's fear of the infected adults.
+
+The child can laugh, tease, run around and turn the oil exchange into a game.
+
+The infected adults chase Hamad, not the child.
+
+The humour should come from character behaviour, expressions, dialogue timing and the contrast in their reactions.
+
+Do not turn the child into a target, enemy or violent combat obstacle.
+
+## 3.5 Macro and micro gameplay design
+
+Inventory all existing and intended systems.
+
+At minimum, cover:
+
+- Movement and locomotion.
+- Camera and control modes.
+- Parkour and traversal.
+- Escape Run.
+- Combat.
+- Weapons and ammunition.
+- Enemy AI and threat types.
+- Health, damage and recovery.
+- Infection and antidote.
+- Children and protected NPCs.
+- Interaction and dialogue.
+- Indoor horror.
+- Investigation and evidence.
+- Prayer and ordinary life.
+- Restoration.
+- Safe areas.
+- Resources and economy.
+- Shop and clinic.
+- Progression and saving.
+- Story missions.
+- Free exploration.
+- Standalone endless mode.
+- Audio and subtitles.
+- Animation and visual presentation.
+- UI and accessibility.
+- Android performance.
+
+For each system, explain both:
+
+**Macro design:** its purpose and place in the complete game.
+
+**Micro design:** its mechanics, states, inputs, outputs, dependencies, feedback, failure cases and acceptance criteria.
+
+Avoid inventing unnecessary mechanics just to fill a table.
+
+## 3.6 Creative quality review
+
+Actively assess how the game could become more memorable, cinematic, frightening and emotionally engaging.
+
+Consider:
+- Character behaviour.
+- Environmental storytelling.
+- Surprise and tension.
+- Interesting enemy encounters.
+- Combat feel.
+- Traversal freedom.
+- Humour under pressure.
+- Meaningful exploration.
+- Sound and silence.
+- Visual identity.
+- Story pacing.
+- Emotional contrast.
+
+Give creative suggestions in a separate section labelled `PROPOSED — OWNER APPROVAL REQUIRED`.
+
+Do not present suggestions as approved decisions.
+
+---
+
+# PART 4 — DOCUMENTATION RECONCILIATION
+
+The ZIP contains multiple generations of project documentation.
+
+Inspect:
+- GAME_BIBLE.md.
+- DECISION_LOG.md.
+- Technical architecture documents.
+- TASK specifications.
+- Handoff documents.
+- Project state files.
+- Failure memories.
+- Knowledge documents.
+- Companion dashboard data.
+- Other relevant decision sheets.
+
+Identify contradictions and stale information.
+
+The latest explicit Owner decisions in this prompt supersede older conflicting descriptions.
+
+Important updates include:
+
+- Corrected mode-specific Free Mode and Escape Run controls.
+- Hamad as the protagonist.
+- His familiar intact bedroom inside the dream-world.
+- The American/European-inspired dream setting.
+- The adult/child infection distinction.
+- Children being mildly infected.
+- Infected adults ignoring infected children.
+- Real Pashto child voices with English subtitles, subject to permissions.
+- The old rust-stiffened revolver.
+- The oil interaction.
+- Limited early ammunition.
+- The hollow steel pipe as an approved early weapon concept.
+- The unresolved cause and ending.
+
+Produce:
+
+1. A conflict register.
+2. A list of outdated rules that should be superseded.
+3. Proposed updated decision-log entries.
+4. Proposed corrected Game Bible sections.
+5. A list of information that should remain OPEN.
+
+Do not silently overwrite or edit the original documents during this audit.
+
+Preserve their history and terminology. Do not invent decision IDs without clearly labelling them as proposed.
+
+---
+
+# PART 5 — CURRENT IMPLEMENTATION VS. COMPLETE GAME
+
+Produce a comprehensive status matrix.
+
+Use these separate status labels:
+
+- `DESIGN APPROVED`
+- `IMPLEMENTED — SOURCE PRESENT`
+- `TEST SOURCE PRESENT`
+- `LOCAL TEST REPORTED`
+- `CI VERIFIED`
+- `DEVICE ACCEPTED`
+- `PARTIALLY IMPLEMENTED`
+- `PROPOSED`
+- `OPEN`
+- `SUPERSEDED`
+- `BLOCKED`
+
+For every important feature identify:
+
+1. Its intended gameplay purpose.
+2. Its actual implementation state.
+3. Its source files.
+4. Its tests.
+5. Its verification evidence.
+6. Its missing dependencies.
+7. What remains to be done.
+
+Do not confuse an implemented class with a complete playable feature.
+
+Do not confuse an APK build with physical-device acceptance.
+
+Do not treat a visual showcase as production gameplay.
+
+---
+
+# PART 6 — COMPLETE DEVELOPMENT ROADMAP
+
+Create a practical roadmap from the current verified state to a complete, polished Android game.
+
+Separate the roadmap into:
+
+### Track A — Technical foundation
+Controller, camera, mobile input, encounter architecture, health, damage, safety, interaction and saving.
+
+### Track B — Prologue and first playable experience
+Bedroom, street, reveal, combat, escape, bandage, child, revolver, oil, pipe and first mission completion.
+
+### Track C — Enemies and combat
+Enemy types, AI states, attack behaviours, player combat, weapons, hit reactions, balancing and feedback.
+
+### Track D — World and levels
+Outdoor zones, indoor spaces, architecture, environmental storytelling, lighting and exploration.
+
+### Track E — Story and characters
+Hamad, children, voices, infected people, supporting characters, missions and mystery progression.
+
+### Track F — Survival and restoration
+Health, resources, antidote, safe areas, houses, clinics, shops and restoration.
+
+### Track G — Art, audio and presentation
+Characters, animations, props, CC0 environment assets, ambience, sound, subtitles, UI and cinematic effects.
+
+### Track H — Testing and release
+Performance, device compatibility, memory, graphics presets, CI, Android export, QA and release preparation.
+
+For each milestone specify:
+
+- Objective.
+- Dependencies.
+- Exact acceptance conditions.
+- Required tests.
+- Expected deliverables.
+- Technical and creative risks.
+- What must remain untouched.
+- What the Owner must approve.
+- A safe rollback point.
+
+Prioritise a feasible, high-quality game rather than an enormous game that cannot realistically be completed.
+
+---
+
+# PART 7 — AI DEVELOPMENT WORKFLOW
+
+The current development workflow is:
+
+**Owner → Claude specification → ChatGPT independent review → Google AI Studio / Gemini Neon implementation → GitHub → GitHub Actions CI → Owner device testing.**
+
+Antigravity is temporarily unavailable.
+
+DeepSeek may be used as an optional independent adversarial auditor.
+
+Recommend how to keep this workflow efficient and reliable.
+
+Google AI Studio is being used to generate and modify Godot project source, not to replace the Godot game engine with a web or Kotlin application.
+
+Every future implementation assignment must:
+
+1. Identify the exact baseline commit and branch.
+2. Identify exact permitted files.
+3. Reuse existing APIs.
+4. Be divided into small batches.
+5. Preserve existing milestone tags.
+6. Include complete file paths.
+7. Include tests and acceptance conditions.
+8. Stop if existing APIs differ from the specification.
+9. Never rewrite the entire repository.
+10. Produce a reviewable diff.
+11. Avoid committing caches, generated files, secrets and prohibited assets.
+12. Run the appropriate GitHub Actions checks.
+
+Recommend a repository synchronisation and branch strategy, but do not perform Git operations or claim to have accessed the live GitHub repository unless such access is genuinely available.
+
+---
+
+# PART 8 — RISK AND QUALITY REVIEW
+
+Identify the highest-priority risks.
+
+Include:
+
+- Architecture duplication.
+- Stale or inconsistent documentation.
+- Incorrect mode-specific controls.
+- HUD touch conflicts.
+- Child protection bypasses.
+- Combat and damage bypasses.
+- Unverified tests.
+- Unseeded procedural generation.
+- Low-end Android performance.
+- Asset licensing.
+- Children's voice permissions.
+- Excessive task scope.
+- AI-generated incompatible interfaces.
+- Branch and merge mistakes.
+- Unclear source of truth.
+
+Rank each by severity, likelihood, evidence, consequences and recommended mitigation.
+
+Be especially strict about protecting the existing player, camera, touch architecture, safety systems and milestone history.
+
+---
+
+# PART 9 — REQUIRED FINAL DELIVERABLES
+
+Produce a comprehensive report in the following exact order.
+
+## 1. Executive Project Status
+Explain where the project actually stands today.
+
+## 2. Complete Source Inventory
+Show the important folder structure and the actual source files.
+
+## 3. Architecture Map
+Explain the main scenes, nodes, scripts, dependencies, signals and data flow.
+
+Include Mermaid diagrams when helpful.
+
+## 4. Verified Controls and HUD
+A complete mode-by-mode mapping based on actual implementation, compared with Owner intent.
+
+## 5. Milestone Verification
+002A, 002B, TASK_003, TASK_004 and showcase, each with separate source, test, CI and device acceptance status.
+
+## 6. Gameplay System Inventory
+Every major system with implementation and design status.
+
+## 7. Hamad and Story Bible
+A structured summary of all approved narrative and character information.
+
+## 8. World, Infection and Character Design
+The world rules, infected adult/child distinction, antidote direction and unresolved mysteries.
+
+## 9. Prologue Design Blueprint
+The complete proposed gameplay sequence and its design/technical dependencies.
+
+## 10. Macro and Micro Game Design
+A comprehensive inventory of all game systems and their future design requirements.
+
+## 11. Documentation Conflict Register
+Exact conflicts and proposed corrections.
+
+## 12. Technical and Creative Risk Register
+Ranked with practical solutions.
+
+## 13. Complete Development Roadmap
+A milestone-based plan with dependencies and acceptance criteria.
+
+## 14. Owner Decision Register
+Only genuine unanswered questions. Never ask questions already answered in this prompt or the authoritative current project files.
+
+Group decisions by urgency:
+- Must decide before next implementation.
+- Can decide during feature design.
+- Can remain open for later.
+
+Do not ask dozens of unnecessary questions. Make practical recommendations where possible and clearly label them as proposals.
+
+## 15. Next Best Work Order
+Identify exactly one highest-value next task.
+
+Explain why it comes first and provide:
+- Objective.
+- Scope.
+- Required source files.
+- Dependencies.
+- Stop conditions.
+- Acceptance tests.
+- Next-agent handoff instructions.
+
+## 16. Copy-Ready Handoff Package
+Provide:
+- A project-state summary for Claude.
+- A concise review brief for ChatGPT.
+- A task-specification request for Claude.
+- A controlled implementation prompt template for Google AI Studio.
+- A verification checklist for GitHub Actions and Owner testing.
+
+These must be consistent with the findings, not generic templates.
+
+---
+
+# PART 10 — NON-NEGOTIABLE RULES
+
+1. Read the actual attached archive. Do not pretend to have inspected files you cannot access.
+2. Use source code as evidence for implementation claims.
+3. Use actual test code and execution records as evidence for testing claims.
+4. Separate current implementation from approved creative design.
+5. The Owner's latest explicit decisions override older conflicting documents.
+6. Preserve all previously accepted architecture and milestone baselines.
+7. Do not create a second player controller, second camera architecture or parallel combat framework.
+8. Never put combat, health or weapon responsibilities into player.gd where that violates its CI decoupling guard.
+9. Do not impose Escape Run swipes on Free Mode.
+10. Preserve the Owner's mode-specific control intentions.
+11. Keep all child characters protected through every relevant damage pathway.
+12. Infected adults ignore the mildly infected children under the current established world rule.
+13. Keep the cause of the outbreak and the ending unresolved.
+14. Do not invent prayer rules, religious details or additional religious mechanics.
+15. Do not add unapproved weapon statistics as permanent design decisions.
+16. Do not introduce paid dependencies or assumptions requiring a significant budget.
+17. Preserve CC0 and licence provenance.
+18. Do not place real children's recordings or identifying assets into the project before permissions are secured.
+19. Do not overengineer the game or create features without a clear gameplay purpose.
+20. Do not modify files, write GDScript, make commits, merge branches, change workflows or generate APKs during this audit.
+
+If information is missing, identify it explicitly.
+
+If evidence is contradictory, show the contradiction.
+
+If an idea is uncertain, label it as a proposal.
+
+If an implementation is present but untested, say so.
+
+Never invent successful tests, builds, branch names, commits, device results or completed features.
+
+## FINAL OBJECTIVE
+
+By the end of this work, the Owner should have one coherent understanding of:
+
+- What game is being created.
+- Who Hamad is.
+- What happens in the story.
+- What the world contains.
+- How gameplay is supposed to work.
+- What is already implemented.
+- What has actually been tested.
+- What is broken or inconsistent.
+- What decisions remain open.
+- What needs to be designed.
+- What needs to be programmed.
+- What should be done next.
+- How every AI agent should contribute without damaging the project.
+
+Think deeply, challenge weak assumptions, protect the Owner's creative vision, and make the project more coherent, achievable and distinctive.
+
+**This is an audit and planning assignment, not permission to start rebuilding the game. First understand everything. Then present the complete findings and wait for Owner approval before changing the project.**

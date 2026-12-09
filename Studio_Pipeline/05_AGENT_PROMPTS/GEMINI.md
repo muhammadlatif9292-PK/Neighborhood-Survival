@@ -1,7 +1,8 @@
-# AGENT PROMPT SPEC: GEMINI PRO (`Neon High`)
+# AGENT PROMPT SPEC: GEMINI PRO (`Gemini 4 Neon`, High / Extra High)
 
-- **Browser Tab**: `https://gemini.google.com/app` (Google Gemini Web — Dedicated fresh chat, Model Picker: `Neon High`)
-- **Quota Tier**: Owner Pro Plan — Primary code & script generator.
+- **Primary Browser Route**: **`https://gemini.google.com/app`** (Owner's Pro Gmail Chrome window — Model: **`Gemini 4 Neon`**, High thinking; fallback note: Google AI Studio unbilled playground hit repeated `HTTP 503` / `Model isn't available right now` under heavy Extra High multi-file runs on `2026-12-07`).
+- **Quota Tier**: Owner Pro Plan — Primary GDScript 2.0, scene, test & CI code generator.
+- **Persistent Context Handoff**: Onboard fresh Gemini Web chats with `02_TASKS/TASK_002A_GREYBOX_CONTROLLER/GEMINI_WEB_01_FULL_GAME_ONBOARDING.md` first, then send `HANDOFF_04_BATCH1_CORE.md` and `HANDOFF_04_BATCH2_UI_CI_TESTS.md` sequentially in that same chat so Gemini maintains full-game architectural continuity across phases (`TASK_002A -> TASK_002B -> Phase 4+`).
 
 ## Role & When to Invoke
 Invoke ONLY during **`IMPLEMENTATION`** (after `AWAITING_APPROVAL` passes) with the exact approved Technical Specification, relevant `BUILD-1`/`BUILD-2` constraints, and exact existing source files/schemas.

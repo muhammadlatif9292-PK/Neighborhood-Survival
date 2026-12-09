@@ -1,12 +1,12 @@
 # TASK CARD: TASK_002A — Greybox Third-Person Controller & Touch Input
 
 - **Task ID**: `TASK_002A`
-- **Current State**: `AWAITING_APPROVAL` (`SPECIFICATION`, `INDEPENDENT_AUDIT`, and `LOCAL_PREFLIGHT` complete; `HANDOFF_04` loaded in AI Studio & ready for Gemini 4 Neon Extra High pending Owner key/approval)
+- **Current State**: `AWAITING_ACCEPTANCE` / `NEEDS_HUMAN` (All `22` deliverables implemented via Gemini 4 Neon High Micro-Batches A–G, verified `84/84` locally in Godot `4.3.stable`, passed `DeepSeek PASS_FOR_CI_AND_DEVICE` & `ChatGPT Conditional PASS`; **frozen** awaiting remote GitHub Actions APK + physical `TECNO BG6` validation)
 - **Priority / Phase**: Milestone 01 / Phase 2 (`NEXT-2`)
-- **Source Revision / Commit**: Git repo initialized at `E:\NEIGHBORHOOD_SURVIVAL\` (`main` branch; starter project in `Game/`)
+- **Source Revision / Commit**: Branch `task/002a-greybox-controller` branched from `main` @ `3256e0e`
 - **Created Date**: `2026-12-06`
-- **Last Updated**: `2026-12-07`
-- **Owner Approval Required**: `YES` (Actions 1–2 repo/starter setup approved & executed; Claude v2 Delta Spec + DeepSeek Audit + Coordinator Reconciliation complete; ready for Owner approval & Gemini 4 Neon API key/Pro session `IMPLEMENTATION`)
+- **Last Updated**: `2026-12-08`
+- **Owner Approval Required**: `YES` (Remote GitHub repo push + CI APK export + physical `TECNO BG6` USB test before merge to `main`)
 
 ---
 
@@ -38,13 +38,13 @@ Establish the clean Godot 4.3 (`gl_compatibility`, GDScript) starter project in 
 - `G3`, `G5`, `TECH-1`, `TECH-2`, `BUILD-1`, `BUILD-2`, `NEXT-2`, `T6`, `T7`, `T8`.
 
 ## 5. Functional & Visual Acceptance Criteria (Updated With ChatGPT Design Review)
-- [ ] Fresh repository checkout imports (`--headless --import`) and passes `tests/headless_test.gd` with zero missing autoloads (`Tuning` verified), zero parse errors, and zero failed assertions.
-- [ ] GitHub Actions workflow builds a debug-signed `PRIVATE_DEV` APK (or verified Colab fallback), outputting engine/template/SDK/JDK versions, APK size, and build log.
-- [ ] APK installs and launches cleanly on real Tecno phone using Compatibility renderer; exact device model & RAM recorded.
-- [ ] Mandatory `50`-swipe test (balanced across 4 directions while left thumb continuously steers): exact recognition rate, zero stuck movement on release/focus-loss, zero false gestures on `>= 48 dp` UI controls.
-- [ ] Camera checks: no jitter during steering, no wall penetration, proper framing, escape look-ahead visibility, stability across rapid dodge/slide/vault.
-- [ ] Real-device `10`-minute continuous gameplay session (`30 fps` / `33.3 ms` target): average FPS, avg/p95/worst frame time, peak static memory, draw calls, thermal throttling check, background/resume input reset check, scene-reload stall check.
-- [ ] Complete `BUILD_REPORT` saved under `Reports/` / `04_TESTING/`.
+- [x] Fresh repository checkout imports (`--headless --import`) and passes `tuning_schema_test.gd` (`27/27`) + `headless_test.gd` (`57/57`) with zero missing autoloads (`Tuning` & `Perf` verified), zero parse errors, and zero failed assertions (plus `ANGLE` boot `EXIT 0`).
+- [ ] GitHub Actions workflow builds a debug-signed `PRIVATE_DEV` APK from a clean remote checkout (`PENDING_CI_RUN` — workflow verified & SHA-pinned locally, awaiting private GitHub repo push auth).
+- [ ] APK installs and launches cleanly on real `TECNO BG6` phone using Compatibility renderer; exact device model & RAM telemetry verified in live logcat (`PENDING_DEVICE_RUN`).
+- [ ] Mandatory `50`-swipe test on physical `TECNO BG6` (balanced across 4 directions while left thumb continuously steers): physical recognition rate `>= 47/50`, zero stuck movement on release/focus-loss, zero false gestures on `>= 48 dp` (`>= 96 px`) UI controls (`50/50` simulated headless verified; physical touchscreen pending).
+- [ ] Camera checks on physical phone: no jitter during steering, no wall penetration, proper framing, escape look-ahead visibility, stability across rapid dodge/slide/vault (`headless verified`; physical feel pending).
+- [ ] Real-device `10`-minute continuous gameplay session (`30 fps` / `33.3 ms` target): average FPS, avg/p95/worst frame time, peak static memory, draw calls, thermal throttling check, background/resume input reset check, scene-reload stall check (`PENDING_DEVICE_RUN`).
+- [x] Partial `BUILD_REPORT_002A.md` & `TASK_002A_V2_VERIFICATION.md` saved under `Reports/` / `04_TESTING/TEST_RESULTS/` (desktop/headless metrics populated; device & CI APK fields explicitly marked `PENDING`).
 
 ## 6. Performance Requirements (`[TEST]` Targets on Phone)
 - Target `30 fps` (`33.3 ms` frame-time reference), `60 fps` toggle functional, base-resolution option functional.
@@ -72,4 +72,6 @@ Establish the clean Godot 4.3 (`gl_compatibility`, GDScript) starter project in 
 | `01` | `2026-12-06` | ChatGPT | `HANDOFF_01_CHATGPT_DESIGN_REVIEW.md` -> `RESPONSE_01_CHATGPT_DESIGN_REVIEW.md` | `REVIEW_COMPLETE` (Clean `Game/` start & Git repo approved/executed; CI + controller architecture passed to Claude Spec) |
 | `02` | `2026-12-06` -> `2026-12-07` | Claude (`Sonnet 5.5 Extra`) | `HANDOFF_02_CLAUDE_SPECIFICATION.md` + `HANDOFF_02_CLAUDE_SPEC_ALIGNMENT.md` -> `RESPONSE_02_CLAUDE_SPECIFICATION.md` | `SPECIFICATION_COMPLETE` (`ns_task002a_greybox.zip` verified `28/28` headless + Delta Spec `v2` captured) |
 | `03` | `2026-12-07` | DeepSeek (`DeepThink`) + Antigravity Coordinator | `HANDOFF_03_DEEPSEEK_AUDIT.md` -> `RESPONSE_03_DEEPSEEK_AUDIT.md` | `REVISE_SPEC -> RECONCILED` (Rejected `Specs/` & UI double-scaling; preserved `player.gd` router decoupling & Godot `-s` `root.get_node()` pattern -> `TASK_002A_AUDITED_SPEC.md`) |
-| `04` | `2026-12-07` | Gemini 4 Neon (`Extra High`) (Prepared) | `HANDOFF_04_GEMINI_IMPLEMENTATION.md` | `READY_FOR_IMPLEMENTATION` (AI Studio System Instructions & prompt prepared; awaiting Owner paid API key link or Pro Gemini tab handoff) |
+| `04` | `2026-12-08` | Gemini 4 Neon (High, Pro Web) + Antigravity | `MICRO_BATCHES/MICRO_BATCH_A..G.md` -> `RESPONSE_04_GEMINI_BATCH_A..G.md` | `IMPLEMENTED_VERIFIED_LOCAL` (`22` deliverables integrated; fixed `SubViewportContainer.stretch=false` scaling & test spawn `z=3`; `84/84` Godot 4.3 tests + ANGLE + guards passed) |
+| `05` | `2026-12-08` | DeepSeek (`DeepThink`) + Antigravity | `HANDOFF_04_DEEPSEEK_VERIFICATION.md` -> `RESPONSE_04_DEEPSEEK_VERIFICATION.md` | **`PASS_FOR_CI_AND_DEVICE`** (Added APK `configuration/*.json` `unzip` verification in CI YAML; confirmed root `TouchInput` unscaled) |
+| `06` | `2026-12-08` | ChatGPT (`Think`) | `HANDOFF_05_CHATGPT_EVALUATION.md` -> `RESPONSE_05_CHATGPT_EVALUATION.md` | **`002A: Conditional PASS`** (Frozen pending CI + `TECNO BG6` real-device gate; **`002B` Architecture Approved -> staged in `02_TASKS/TASK_002B_ESCAPE_RUN_CHUNKS/`**) |

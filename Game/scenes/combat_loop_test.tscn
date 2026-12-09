@@ -1,0 +1,69 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2_camera_rig"]
+[ext_resource type="Script" path="res://scripts/combat/combat_router.gd" id="3_combat_router"]
+[ext_resource type="Script" path="res://scripts/combat_loop_host.gd" id="4_combat_loop_host"]
+[ext_resource type="Script" path="res://scripts/combat/combat_debug_panel.gd" id="5_combat_debug_panel"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(30, 1, 30)
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(30, 1, 30)
+
+[node name="CombatLoopTest" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="Floor"]
+cast_shadow = 0
+mesh = SubResource("BoxMesh_floor")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 10, 0)
+shadow_enabled = false
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("2_camera_rig")
+
+[node name="ArenaWorld" type="Node3D" parent="."]
+
+[node name="CombatRouter" type="Node" parent="."]
+script = ExtResource("3_combat_router")
+
+[node name="CombatLoopHost" type="Node" parent="."]
+script = ExtResource("4_combat_loop_host")
+
+[node name="DebugLayer" type="CanvasLayer" parent="."]
+
+[node name="CombatDebugPanel" type="Control" parent="DebugLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("5_combat_debug_panel")
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+
+[node name="SpawnPoint_01" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -6)
+
+[node name="SpawnPoint_02" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -6)
+
+[node name="SpawnPoint_03" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -8)
+
+[node name="ReturnMarker" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2)
