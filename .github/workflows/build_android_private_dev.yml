@@ -34,6 +34,8 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup OpenJDK 17 (Temurin)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -200,9 +202,9 @@ jobs:
               sys.exit(1)
           '
 
-          echo "Guard 5: Ensure chunks, chunk_lab, fight_test_arena, and combat_foundation_test have zero shadow_enabled lights"
-          if grep -RqiE 'shadow_enabled\s*=\s*true' Game/chunks/*.tscn Game/scenes/chunk_lab.tscn Game/scenes/fight_test_arena.tscn Game/scenes/combat_foundation_test.tscn; then
-            echo "::error::shadow_enabled=true found in chunk scenes, chunk_lab.tscn, fight_test_arena.tscn, or combat_foundation_test.tscn"
+          echo "Guard 5: Ensure chunks, chunk_lab, fight_test_arena, combat_foundation_test, and combat_loop_test have zero shadow_enabled lights"
+          if grep -RqiE 'shadow_enabled\s*=\s*true' Game/chunks/*.tscn Game/scenes/chunk_lab.tscn Game/scenes/fight_test_arena.tscn Game/scenes/combat_foundation_test.tscn Game/scenes/combat_loop_test.tscn; then
+            echo "::error::shadow_enabled=true found in chunk scenes, chunk_lab.tscn, fight_test_arena.tscn, combat_foundation_test.tscn, or combat_loop_test.tscn"
             exit 1
           fi
           echo "All repository and decoupling guards passed."
@@ -248,6 +250,12 @@ jobs:
 
           echo "=== Combat Foundation Smoke Boot ==="
           godot --headless --path Game res://scenes/combat_foundation_test.tscn --quit 2>&1 | tee ci_logs/combat_foundation_boot.log
+
+          echo "=== Combat Loop Suite (S8) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_combat_loop.gd 2>&1 | tee ci_logs/test_combat_loop.log
+
+          echo "=== Combat Loop Smoke Boot ==="
+          godot --headless --path Game res://scenes/combat_loop_test.tscn --quit 2>&1 | tee ci_logs/combat_loop_boot.log
 
       - name: Stamp build_info.json & export PRIVATE_DEV debug APK
         shell: bash
