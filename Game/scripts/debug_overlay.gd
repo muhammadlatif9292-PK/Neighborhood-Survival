@@ -5,6 +5,7 @@ signal action_requested(action: StringName)
 signal res_preset_changed(height: int)
 signal fps_cap_changed(target_fps: int)
 
+const IGNORE_RECT_OWNER: StringName = &"debug_overlay"
 const RES_PRESETS := [720, 576, 432, 324]
 const BUTTON_DEFS := [
 	{ "key": "fps", "label": "FPS" },
@@ -61,6 +62,13 @@ func _ready() -> void:
 	if tuning != null and tuning.has_signal("reloaded"):
 		if not tuning.is_connected("reloaded", Callable(self, "_on_tuning_reloaded")):
 			tuning.connect("reloaded", Callable(self, "_on_tuning_reloaded"))
+	if not visibility_changed.is_connected(Callable(self, "_sync_ignore_rects")):
+		visibility_changed.connect(Callable(self, "_sync_ignore_rects"))
+
+
+func _exit_tree() -> void:
+	if _touch_input != null and is_instance_valid(_touch_input):
+		_touch_input.unregister_ignore_rects(IGNORE_RECT_OWNER)
 
 
 func _process(delta: float) -> void:
@@ -97,6 +105,9 @@ func bind(p_safe_layout: SafeAreaLayout, p_touch_input: TouchInput, p_player: Pl
 	if _owned_safe_layout and _safe_layout != null and is_instance_valid(_safe_layout):
 		_safe_layout.queue_free()
 		_owned_safe_layout = false
+
+	if _touch_input != null and is_instance_valid(_touch_input) and _touch_input != p_touch_input:
+		_touch_input.unregister_ignore_rects(IGNORE_RECT_OWNER)
 
 	_safe_layout = p_safe_layout
 	_touch_input = p_touch_input
@@ -380,7 +391,10 @@ func _on_tuning_reloaded(_ok: bool) -> void:
 func _sync_ignore_rects() -> void:
 	if _touch_input == null or not is_instance_valid(_touch_input):
 		return
-	_touch_input.set_ignore_rects(get_ignore_rects())
+	if not visible:
+		_touch_input.unregister_ignore_rects(IGNORE_RECT_OWNER)
+		return
+	_touch_input.register_ignore_rects(IGNORE_RECT_OWNER, get_ignore_rects())
 
 
 func _refresh_telemetry() -> void:

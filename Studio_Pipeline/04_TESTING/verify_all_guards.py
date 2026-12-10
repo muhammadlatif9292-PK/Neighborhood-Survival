@@ -4,9 +4,13 @@ import re
 import subprocess
 import yaml
 
-REPO = pathlib.Path(r"E:\NEIGHBORHOOD_SURVIVAL")
+_WIN_REPO = pathlib.Path(r"E:\NEIGHBORHOOD_SURVIVAL")
+REPO = _WIN_REPO if _WIN_REPO.exists() else pathlib.Path(__file__).resolve().parents[2]
 GAME = REPO / "Game"
 BASE_002A_TAG = "milestone-01-002a-v3-287a339"
+# Narrow approved exception (TASK_005A-3 / DEC-021): touch_input.gd evolved for keyed multi-owner HUD registry
+# and is verified by dedicated replacement contract guard GUARD_7B below.
+APPROVED_005A_EVOLVED_002A_FILES = {"Game/scripts/touch_input.gd"}
 
 # 1. YAML check
 yml_path = REPO / ".github" / "workflows" / "build_android_private_dev.yml"
@@ -54,9 +58,14 @@ forbidden_tokens = [
 hits = [tok for tok in forbidden_tokens if tok in sanitized_lower]
 print("GUARD_4_PLAYER_DECOUPLED:", "PASS" if not hits else f"FAIL ({hits})")
 
-# 6. Zero Light3D shadow_enabled=true in chunks, chunk_lab, or fight_test_arena
+# 6. Zero Light3D shadow_enabled=true in chunks, chunk_lab, fight_test_arena, combat_foundation_test, or combat_loop_test
 shadow_hits = []
-chunk_scene_targets = list((GAME / "chunks").glob("*.tscn")) + [GAME / "scenes" / "chunk_lab.tscn", GAME / "scenes" / "fight_test_arena.tscn"]
+chunk_scene_targets = list((GAME / "chunks").glob("*.tscn")) + [
+    GAME / "scenes" / "chunk_lab.tscn",
+    GAME / "scenes" / "fight_test_arena.tscn",
+    GAME / "scenes" / "combat_foundation_test.tscn",
+    GAME / "scenes" / "combat_loop_test.tscn",
+]
 for sf in chunk_scene_targets:
     if sf.exists():
         stxt = sf.read_text(encoding="utf-8")
@@ -73,9 +82,8 @@ for lf in [GAME / "scripts" / "chunk_lab.gd", GAME / "scenes" / "chunk_lab.tscn"
             lab_bad.append(str(lf.relative_to(REPO)))
 print("GUARD_6_CHUNK_LAB_ISOLATED:", "PASS" if not lab_bad else f"FAIL ({lab_bad})")
 
-# 8. Stage B protected 002A files match milestone-01-002a-v3-287a339 (excluding explicit Stage B unlocked scripts)
-protected_002a = [
-    "Game/scripts/touch_input.gd",
+# 8. Frozen TASK_002A files match milestone-01-002a-v3-287a339 (narrow TASK_005A-3 exception for touch_input.gd verified by GUARD_7B)
+protected_002a_strict = [
     "Game/scripts/camera_rig.gd",
     "Game/scripts/tuning.gd",
     "Game/scripts/perf_logger.gd",
@@ -83,10 +91,44 @@ protected_002a = [
     "Game/project.godot",
 ]
 changed_002a = subprocess.check_output(
-    ["git", "-C", str(REPO), "diff", "--name-only", BASE_002A_TAG, "--", *protected_002a],
+    ["git", "-C", str(REPO), "diff", "--name-only", BASE_002A_TAG, "--", *protected_002a_strict],
     text=True
 ).strip()
-print("GUARD_7_002A_UNTOUCHED_FILES_INTACT:", "PASS" if changed_002a == "" else f"FAIL ({changed_002a})")
+print("GUARD_7_002A_UNTOUCHED_FILES_INTACT:", "PASS (narrow TASK_005A-3 exception: touch_input.gd -> GUARD_7B)" if changed_002a == "" else f"FAIL ({changed_002a})")
+
+# 8B. Replacement TouchInput, Mode-Switch Clearing & Multi-Owner HUD Registry contract guard (TASK_005A-2 / TASK_005A-3)
+touch_contract_issues = []
+touch_src = (GAME / "scripts" / "touch_input.gd").read_text(encoding="utf-8")
+for req_sym in [
+    "var look_channel_enabled",
+    "var escape_swipes_enabled",
+    "func is_escape_swipes_active(",
+    "func clear_all_touches(",
+    "func register_ignore_rects(",
+    "func unregister_ignore_rects(",
+    "func has_ignore_rect_owner(",
+    "func get_ignore_rects_for_owner(",
+    "func get_all_ignore_rects(",
+    "var _ignore_rect_owners",
+]:
+    if req_sym not in touch_src:
+        touch_contract_issues.append(f"touch_input_missing:{req_sym}")
+
+router_src = (GAME / "scripts" / "gameplay_router.gd").read_text(encoding="utf-8")
+set_mode_match = re.search(r"func set_mode\(.*?\n(?=func |\Z)", router_src, re.DOTALL)
+if not set_mode_match or "clear_all_touches()" not in set_mode_match.group(0):
+    touch_contract_issues.append("gameplay_router_missing:clear_all_touches_in_set_mode")
+if "_sync_input_routing(" not in router_src or "set_escape_swipes_enabled(" not in router_src:
+    touch_contract_issues.append("gameplay_router_missing:mode_input_routing")
+
+for hud_rel in ["scripts/debug_overlay.gd", "scripts/combat/combat_debug_panel.gd"]:
+    hud_src = (GAME / hud_rel).read_text(encoding="utf-8")
+    if "register_ignore_rects(" not in hud_src or "unregister_ignore_rects(" not in hud_src:
+        touch_contract_issues.append(f"{hud_rel}:missing_keyed_registry_calls")
+    if "set_ignore_rects(" in hud_src:
+        touch_contract_issues.append(f"{hud_rel}:legacy_flat_set_ignore_rects")
+
+print("GUARD_7B_TOUCH_INPUT_AND_ROUTER_CONTRACT:", "PASS" if not touch_contract_issues else f"FAIL ({touch_contract_issues})")
 
 # 9. tuning.json append-only provenance & range check (G2)
 tuning_bad = []
@@ -137,6 +179,6 @@ for sub in ["scripts", "tests", "resources", "scenes"]:
                     ell_hits.append(f"{f.relative_to(REPO)}:{ln_no}")
 print("GUARD_9_NO_ELLIPSES:", "PASS" if not ell_hits else f"FAIL ({ell_hits})")
 
-if any([missing_shas, docs_tracked, bad_dirs, bad_assets, hits, shadow_hits, lab_bad, changed_002a, tuning_bad, ell_hits]):
+if any([missing_shas, docs_tracked, bad_dirs, bad_assets, hits, shadow_hits, lab_bad, changed_002a, touch_contract_issues, tuning_bad, ell_hits]):
     raise SystemExit(1)
 print("ALL_LOCAL_REPO_GUARDS: PASS")

@@ -126,6 +126,7 @@ func set_mode(mode: int) -> bool:
 		return false
 
 	var prev_mode := _player.get_gameplay_mode()
+	var mode_changed := (mode != prev_mode)
 	var entering_escape := (mode == Player.GameplayMode.ESCAPE and prev_mode != Player.GameplayMode.ESCAPE)
 	var leaving_escape := (prev_mode == Player.GameplayMode.ESCAPE and mode != Player.GameplayMode.ESCAPE)
 
@@ -138,6 +139,13 @@ func set_mode(mode: int) -> bool:
 	var ok := _player.set_gameplay_mode(mode)
 	if not ok:
 		return false
+
+	if mode_changed:
+		if _input != null:
+			_input.clear_all_touches()
+		else:
+			var clear_yaw := _camera.get_yaw() if _camera != null else 0.0
+			_player.set_move_intent(Vector2.ZERO, clear_yaw)
 
 	_saved_yaw_mode = candidate_saved_yaw
 	_has_saved_yaw_mode = candidate_has_saved
