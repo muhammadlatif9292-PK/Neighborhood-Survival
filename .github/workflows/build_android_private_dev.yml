@@ -351,13 +351,11 @@ jobs:
             echo "| SHA-256 | \`${SHA256_VAL}\` |"
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Upload APK and CI test logs
+      - name: Upload APK artifact
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ns-private-dev-${{ github.sha }}
-          path: |
-            Builds/ns_private_dev_*.apk
-            ci_logs/*.log
+          path: Builds/ns_private_dev_*.apk
           retention-days: 3
           if-no-files-found: warn
