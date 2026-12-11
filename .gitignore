@@ -16,6 +16,10 @@ ci_logs/
 Game/.godot/
 Game/android/
 Game/configuration/build_info.json
+Game/resources/private_dev/characters/hamad/hamad_*.jpg
+Game/resources/private_dev/characters/hamad/hamad_*.jpg.import
+Game/resources/private_dev/characters/hamad/hamad_*.png
+Game/resources/private_dev/characters/hamad/hamad_*.png.import
 
 # Keep export presets tracked for deterministic CI builds
 !Game/export_presets.cfg

@@ -171,15 +171,16 @@ jobs:
             exit 1
           fi
 
-          echo "Guard 3: Ensure Game/ contains no raw binary media assets"
+          echo "Guard 3: Ensure Game/ contains only the approved PRIVATE_DEV Hamad avatar media"
           BAD_ASSETS="$(find Game -path 'Game/.godot' -prune -o -type f \( \
             -iname '*.fbx' -o -iname '*.glb' -o -iname '*.gltf' -o -iname '*.obj' -o \
             -iname '*.png' -o -iname '*.jpg' -o -iname '*.wav' -o -iname '*.ogg' -o -iname '*.mp3' \
-          \) -print)"
+          \) -print | grep -vFx 'Game/resources/private_dev/characters/hamad/hamad.glb' || true)"
           if [ -n "${BAD_ASSETS}" ]; then
-            echo "::error::Forbidden raw assets found in Game/: ${BAD_ASSETS}"
+            echo "::error::Unapproved raw media assets found in Game/: ${BAD_ASSETS}"
             exit 1
           fi
+          test -f "Game/resources/private_dev/characters/hamad/hamad.glb"
 
           echo "Guard 4: Ensure Game/scripts/player.gd has zero forbidden coupled identifiers"
           PLAYER_FILE="Game/scripts/player.gd"
@@ -223,6 +224,9 @@ jobs:
           grep -Fq "WorldBuilder started" ci_logs/act1_world_lab_boot.log
           grep -Fq "Layout loaded:" ci_logs/act1_world_lab_boot.log
           grep -Eq "WorldBuilder generated: environment and lights; structures=[1-9][0-9]* props=[1-9][0-9]* route_segments=[1-9][0-9]*" ci_logs/act1_world_lab_boot.log
+
+          echo "=== Act 1 World Lab Touch Controls ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_act1_world_controls.gd 2>&1 | tee ci_logs/test_act1_world_controls.log
 
           echo "=== Tuning Schema Test ==="
           godot --headless --path Game -s res://tests/tuning_schema_test.gd 2>&1 | tee ci_logs/tuning_schema_test.log
@@ -319,6 +323,7 @@ jobs:
           grep -Fq "configuration/tuning.json" ci_logs/apk_contents.log
           grep -Fq "configuration/prayer_schedule.json" ci_logs/apk_contents.log
           grep -Fq "configuration/build_info.json" ci_logs/apk_contents.log
+          grep -Fq "hamad.glb" ci_logs/apk_contents.log
 
           SIZE_BYTES="$(stat -c%s "${APK_PATH}")"
           SIZE_MB="$(awk -v b="${SIZE_BYTES}" 'BEGIN { printf "%.2f", b / 1048576 }')"

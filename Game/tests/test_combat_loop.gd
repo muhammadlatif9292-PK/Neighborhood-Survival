@@ -2489,7 +2489,7 @@ func _test_s8_6_scene_budget_and_20_cycle_memory_leaks() -> void:
 
 
 # ---------------------------------------------------------------------------
-# S8.7: D3 Static Scans, Frozen Baseline, Zero Binary Media & Git Ancestry
+# S8.7: D3 Static Scans, Frozen Baseline, Private Avatar Media & Git Ancestry
 # ---------------------------------------------------------------------------
 
 func _scan_dir_for_binary_media(dir_path: String, bad_exts: Array[String], hits: Array[String]) -> void:
@@ -2551,7 +2551,7 @@ func _test_s8_7_d3_static_scans_and_repo_guards() -> void:
 
 	_check("S8.7.1_d3_static_scans_clean", scan_issues.is_empty(), ", ".join(scan_issues))
 
-	# Zero binary media inside Game/ (excluding .godot/).
+	# Only the explicitly private-development Hamad avatar is allowed as source media in Game/.
 	var media_exts: Array[String] = [
 		".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tga",
 		".wav", ".ogg", ".mp3", ".mp4", ".webm",
@@ -2559,7 +2559,22 @@ func _test_s8_7_d3_static_scans_and_repo_guards() -> void:
 	]
 	var media_hits: Array[String] = []
 	_scan_dir_for_binary_media("res://", media_exts, media_hits)
-	_check("S8.7.2_zero_binary_media_in_game", media_hits.is_empty(), ", ".join(media_hits))
+	var allowed_private_avatar := "res://resources/private_dev/characters/hamad/hamad.glb"
+	var private_avatar_only := FileAccess.file_exists(allowed_private_avatar)
+	for media_path in media_hits:
+		if media_path == allowed_private_avatar:
+			continue
+		var is_extracted_hamad_texture: bool = (
+			media_path.begins_with("res://resources/private_dev/characters/hamad/hamad_")
+			and (media_path.get_extension().to_lower() == "jpg" or media_path.get_extension().to_lower() == "png")
+		)
+		if not is_extracted_hamad_texture:
+			private_avatar_only = false
+	_check(
+		"S8.7.2_only_private_dev_avatar_media",
+		private_avatar_only,
+		"found=%s" % ", ".join(media_hits)
+	)
 
 	# Frozen baseline files unmodified & milestone-03 ancestry check via git.
 	var proj_dir: String = ProjectSettings.globalize_path("res://")

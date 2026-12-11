@@ -1,16 +1,37 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=10 format=3]
 
-[ext_resource type="Script" path="res://scripts/act1_world/WorldBuilder.gd" id="1_world_builder"]
-[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
-[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="3_camera_rig"]
+[ext_resource type="Script" path="res://scripts/act1_world/act1_world_lab.gd" id="1_lab_controller"]
+[ext_resource type="Script" path="res://scripts/act1_world/WorldBuilder.gd" id="2_world_builder"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="4_camera_rig"]
+[ext_resource type="Script" path="res://scripts/safe_area_layout.gd" id="5_safe_area"]
+[ext_resource type="Script" path="res://scripts/debug_overlay.gd" id="6_debug_overlay"]
+[ext_resource type="Script" path="res://scripts/touch_input.gd" id="7_touch_input"]
+[ext_resource type="Script" path="res://scripts/gameplay_router.gd" id="8_gameplay_router"]
+[ext_resource type="PackedScene" path="res://resources/private_dev/characters/hamad/hamad.glb" id="9_hamad_model"]
 
 [node name="Act1WorldLab" type="Node3D"]
+script = ExtResource("1_lab_controller")
 
 [node name="WorldBuilder" type="Node3D" parent="."]
-script = ExtResource("1_world_builder")
+script = ExtResource("2_world_builder")
 
-[node name="Player" parent="." instance=ExtResource("2_player")]
+[node name="Player" parent="." instance=ExtResource("3_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.5)
 
+[node name="HamadModel" parent="Player/PlayerVisual" instance=ExtResource("9_hamad_model")]
+
 [node name="CameraRig" type="Node3D" parent="."]
-script = ExtResource("3_camera_rig")
+script = ExtResource("4_camera_rig")
+
+[node name="SafeAreaLayout" type="Node" parent="."]
+script = ExtResource("5_safe_area")
+
+[node name="DebugOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("6_debug_overlay")
+
+[node name="TouchInput" type="Node" parent="."]
+script = ExtResource("7_touch_input")
+
+[node name="GameplayRouter" type="Node" parent="."]
+script = ExtResource("8_gameplay_router")
