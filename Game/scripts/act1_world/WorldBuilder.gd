@@ -27,6 +27,7 @@ var _world_root: Node3D = null
 
 
 func _ready() -> void:
+	print("WorldBuilder started")
 	build_world()
 	_wire_lab_camera()
 
@@ -35,6 +36,7 @@ func build_world() -> void:
 	free_world()
 
 	var layout: Dictionary = _load_layout_json(LAYOUT_PATH)
+	print("Layout loaded: ", layout)
 	if layout.is_empty():
 		push_error("WorldBuilder: Failed to load layout from %s" % LAYOUT_PATH)
 		return
@@ -51,8 +53,13 @@ func build_world() -> void:
 	_build_floor(_world_root)
 	_build_structures(_world_root, layout.get("structures", []))
 	_build_props(_world_root, layout.get("props", []))
+	var route_segments: int = _build_route_surfaces(_world_root, layout.get("route_polylines", []))
 	_build_anchors(_world_root, layout.get("anchors", []))
 	_build_triggers(_world_root, layout.get("triggers", []))
+	print(
+		"WorldBuilder generated: environment and lights; structures=%d props=%d route_segments=%d"
+		% [layout.get("structures", []).size(), layout.get("props", []).size(), route_segments]
+	)
 
 
 func free_world() -> void:
@@ -185,6 +192,79 @@ func _build_props(parent: Node3D, raw_props: Variant) -> void:
 
 		var box: StaticBody3D = _prop_factory.create_primitive_box(id, pos, size, yaw_deg, color)
 		container.add_child(box)
+
+
+func _build_route_surfaces(parent: Node3D, raw_routes: Variant) -> int:
+	if not (raw_routes is Array):
+		return 0
+
+	var container: Node3D = Node3D.new()
+	container.name = "RouteSurfaces"
+	parent.add_child(container)
+
+	var route_materials: Dictionary = {}
+	var route_transforms: Dictionary = {}
+	for route_v: Variant in raw_routes as Array:
+		if not (route_v is Dictionary):
+			continue
+		var route: Dictionary = route_v as Dictionary
+		var points_v: Variant = route.get("points", [])
+		if not (points_v is Array) or (points_v as Array).size() < 2:
+			continue
+
+		var points: Array = points_v as Array
+		var is_closed: bool = bool(route.get("closed", false))
+		var segment_total: int = points.size() if is_closed else points.size() - 1
+		var route_kind: String = str(route.get("kind", "footpath"))
+		var route_width: float = maxf(float(route.get("min_clear_width_m", 1.5)), 0.5)
+		if not route_materials.has(route_kind):
+			var material: StandardMaterial3D = StandardMaterial3D.new()
+			material.albedo_color = (
+				Color(0.22, 0.23, 0.24, 1.0)
+				if route_kind == "carriageway"
+				else Color(0.40, 0.39, 0.37, 1.0)
+			)
+			material.roughness = 0.95
+			route_materials[route_kind] = material
+			route_transforms[route_kind] = []
+
+		for i: int in range(segment_total):
+			var start: Vector3 = _parse_vec3(points[i])
+			var end: Vector3 = _parse_vec3(points[(i + 1) % points.size()])
+			var direction: Vector3 = end - start
+			var length: float = Vector2(direction.x, direction.z).length()
+			if length <= 0.001:
+				continue
+
+			var yaw: float = atan2(direction.x, direction.z)
+			var basis: Basis = Basis(Vector3.UP, yaw).scaled(Vector3(route_width, 1.0, length))
+			var midpoint: Vector3 = Vector3((start.x + end.x) * 0.5, 0.025, (start.z + end.z) * 0.5)
+			var transforms: Array = route_transforms[route_kind] as Array
+			transforms.append(Transform3D(basis, midpoint))
+
+	var segment_count: int = 0
+	for route_kind: String in route_transforms:
+		var transforms: Array = route_transforms[route_kind] as Array
+		if transforms.is_empty():
+			continue
+		var plane: PlaneMesh = PlaneMesh.new()
+		plane.size = Vector2.ONE
+		var multimesh: MultiMesh = MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = plane
+		multimesh.instance_count = transforms.size()
+		for i: int in range(transforms.size()):
+			multimesh.set_instance_transform(i, transforms[i] as Transform3D)
+
+		var surface: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		surface.name = "RouteSurfaces_%s" % route_kind
+		surface.multimesh = multimesh
+		surface.material_override = route_materials[route_kind] as StandardMaterial3D
+		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		container.add_child(surface)
+		segment_count += transforms.size()
+
+	return segment_count
 
 
 func _build_anchors(parent: Node3D, raw_anchors: Variant) -> void:

@@ -218,6 +218,12 @@ jobs:
           echo "=== Godot Headless Import ==="
           godot --headless --path Game --import 2>&1 | tee ci_logs/import.log
 
+          echo "=== Act 1 World Lab Smoke Boot ==="
+          godot --headless --path Game res://scenes/act1_world_lab.tscn --quit 2>&1 | tee ci_logs/act1_world_lab_boot.log
+          grep -Fq "WorldBuilder started" ci_logs/act1_world_lab_boot.log
+          grep -Fq "Layout loaded:" ci_logs/act1_world_lab_boot.log
+          grep -Eq "WorldBuilder generated: environment and lights; structures=[1-9][0-9]* props=[1-9][0-9]* route_segments=[1-9][0-9]*" ci_logs/act1_world_lab_boot.log
+
           echo "=== Tuning Schema Test ==="
           godot --headless --path Game -s res://tests/tuning_schema_test.gd 2>&1 | tee ci_logs/tuning_schema_test.log
 
