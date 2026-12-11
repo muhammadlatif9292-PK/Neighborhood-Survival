@@ -1,0 +1,501 @@
+{
+  "schema_version": 1,
+  "layout_id": "act1_crescent_pocket_option_a",
+  "style_proposal_status": "PROPOSED_S14_OPEN",
+  "seed": 4102026,
+  "units": "meters",
+  "bounds": {
+    "min": [-45.0, -2.0, -78.0],
+    "max": [90.0, 18.0, 20.0]
+  },
+  "zones": [
+    {
+      "id": "house_interior",
+      "aabb_min": [-5.8, 0.0, 1.0],
+      "aabb_max": [5.8, 3.4, 13.5],
+      "camera_mode": "HORROR"
+    },
+    {
+      "id": "porch",
+      "aabb_min": [-2.2, 0.0, -2.4],
+      "aabb_max": [2.2, 3.2, 1.0],
+      "camera_mode": "EXPLORATION"
+    },
+    {
+      "id": "quiet_court",
+      "center": [0.0, 0.0, -14.0],
+      "radii": [14.5, 11.5],
+      "camera_mode": "EXPLORATION"
+    },
+    {
+      "id": "dogleg_connector",
+      "aabb_min": [-4.5, 0.0, -48.5],
+      "aabb_max": [31.5, 8.0, -23.0],
+      "camera_mode": "EXPLORATION"
+    },
+    {
+      "id": "main_town_avenue",
+      "aabb_min": [-32.0, 0.0, -68.0],
+      "aabb_max": [88.0, 12.0, -48.0],
+      "camera_mode": "EXPLORATION"
+    }
+  ],
+  "structures": [
+    {
+      "id": "H0_hamad_house",
+      "zone": "house_interior",
+      "pos": [0.0, 2.6, 7.25],
+      "size": [11.6, 5.2, 12.5],
+      "yaw_deg": 0.0,
+      "material_slot": "warm_plaster_brick",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "H0_porch_deck",
+      "zone": "porch",
+      "pos": [0.0, -0.01, -0.1],
+      "size": [4.4, 0.5, 2.2],
+      "yaw_deg": 0.0,
+      "material_slot": "timber_warm",
+      "occluder": false,
+      "collider": true
+    },
+    {
+      "id": "H0_east_garden_wall",
+      "zone": "quiet_court",
+      "pos": [8.6, 1.4, 8.5],
+      "size": [0.6, 2.8, 9.0],
+      "yaw_deg": 0.0,
+      "material_slot": "brick_weathered",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "H1_west_house",
+      "zone": "quiet_court",
+      "pos": [-19.5, 3.0, -13.0],
+      "size": [9.5, 6.0, 11.0],
+      "yaw_deg": 18.0,
+      "material_slot": "brick_weathered",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "H2_nw_house",
+      "zone": "quiet_court",
+      "pos": [-12.5, 3.0, -26.5],
+      "size": [11.0, 6.0, 9.5],
+      "yaw_deg": -12.0,
+      "material_slot": "stone_aged",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "H3_ne_house",
+      "zone": "quiet_court",
+      "pos": [17.0, 3.0, -22.0],
+      "size": [10.0, 6.0, 10.0],
+      "yaw_deg": 0.0,
+      "material_slot": "brick_weathered",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "H4_east_house",
+      "zone": "quiet_court",
+      "pos": [20.0, 2.9, -8.5],
+      "size": [9.5, 5.8, 10.5],
+      "yaw_deg": -16.0,
+      "material_slot": "plaster_warm_faded",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B1A_nw_terrace",
+      "zone": "dogleg_connector",
+      "pos": [-4.0, 3.1, -42.0],
+      "size": [12.0, 6.2, 12.0],
+      "yaw_deg": 0.0,
+      "material_slot": "stone_aged",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B1B_corner_grocery",
+      "zone": "dogleg_connector",
+      "pos": [7.5, 3.5, -42.0],
+      "size": [11.0, 7.0, 12.0],
+      "yaw_deg": 0.0,
+      "material_slot": "brick_weathered",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B1C_avenue_corner",
+      "zone": "dogleg_connector",
+      "pos": [17.5, 3.25, -42.0],
+      "size": [9.0, 6.5, 12.0],
+      "yaw_deg": 0.0,
+      "material_slot": "plaster_warm_faded",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B2A_south_terrace",
+      "zone": "dogleg_connector",
+      "pos": [26.5, 3.1, -22.0],
+      "size": [9.0, 6.2, 10.0],
+      "yaw_deg": 0.0,
+      "material_slot": "stone_aged",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B2B_east_wall_north",
+      "zone": "dogleg_connector",
+      "pos": [36.0, 3.25, -41.5],
+      "size": [10.0, 6.5, 13.0],
+      "yaw_deg": 0.0,
+      "material_slot": "brick_weathered",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B2B_east_wall_recess",
+      "zone": "dogleg_connector",
+      "pos": [38.0, 3.25, -31.0],
+      "size": [6.0, 6.5, 8.0],
+      "yaw_deg": 0.0,
+      "material_slot": "brick_weathered",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B2C_avenue_south",
+      "zone": "main_town_avenue",
+      "pos": [53.5, 3.4, -30.0],
+      "size": [24.0, 6.8, 9.0],
+      "yaw_deg": 0.0,
+      "material_slot": "stone_aged",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B3_avenue_north_w",
+      "zone": "main_town_avenue",
+      "pos": [5.0, 3.5, -70.0],
+      "size": [50.0, 7.0, 8.0],
+      "yaw_deg": 0.0,
+      "material_slot": "brick_weathered",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "B3_avenue_north_e",
+      "zone": "main_town_avenue",
+      "pos": [56.0, 3.5, -72.0],
+      "size": [44.0, 7.0, 8.0],
+      "yaw_deg": 0.0,
+      "material_slot": "stone_aged",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "cordon_barricade_w",
+      "zone": "main_town_avenue",
+      "pos": [-30.0, 1.3, -57.0],
+      "size": [2.0, 2.6, 18.0],
+      "yaw_deg": 0.0,
+      "material_slot": "cordon_concrete",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "court_planter_core",
+      "zone": "quiet_court",
+      "pos": [0.0, 0.35, -14.0],
+      "size": [6.0, 0.7, 4.4],
+      "yaw_deg": 0.0,
+      "material_slot": "brick_weathered",
+      "occluder": false,
+      "collider": true
+    }
+  ],
+  "props": [
+    {
+      "id": "wreck_court_sedan",
+      "archetype": "vehicle_sedan",
+      "zone": "quiet_court",
+      "pos": [-4.8, 0.75, -11.4],
+      "size": [2.0, 1.5, 4.4],
+      "yaw_deg": 24.0,
+      "material_slot": "vehicle_rusted_blue",
+      "occluder": false,
+      "collider": true
+    },
+    {
+      "id": "wreck_h1_hatchback",
+      "archetype": "vehicle_hatchback",
+      "zone": "quiet_court",
+      "pos": [-12.0, 0.72, -10.8],
+      "size": [1.9, 1.44, 3.9],
+      "yaw_deg": -10.0,
+      "material_slot": "vehicle_matte_grey",
+      "occluder": false,
+      "collider": true
+    },
+    {
+      "id": "wreck_h4_pickup",
+      "archetype": "vehicle_pickup",
+      "zone": "quiet_court",
+      "pos": [11.6, 0.85, -10.0],
+      "size": [2.1, 1.7, 4.7],
+      "yaw_deg": 15.0,
+      "material_slot": "vehicle_ochre_faded",
+      "occluder": false,
+      "collider": true
+    },
+    {
+      "id": "V_BAFFLE_box_van",
+      "archetype": "vehicle_box_van",
+      "zone": "dogleg_connector",
+      "pos": [32.8, 1.35, -31.2],
+      "size": [2.3, 2.7, 5.8],
+      "yaw_deg": -6.0,
+      "material_slot": "vehicle_white_weathered",
+      "occluder": true,
+      "collider": true
+    },
+    {
+      "id": "wreck_avenue_sedan_1",
+      "archetype": "vehicle_sedan",
+      "zone": "main_town_avenue",
+      "pos": [36.0, 0.75, -50.6],
+      "size": [4.5, 1.5, 2.0],
+      "yaw_deg": -8.0,
+      "material_slot": "vehicle_matte_grey",
+      "occluder": false,
+      "collider": true
+    },
+    {
+      "id": "wreck_avenue_sedan_2",
+      "archetype": "vehicle_sedan",
+      "zone": "main_town_avenue",
+      "pos": [43.5, 0.75, -63.3],
+      "size": [4.5, 1.5, 2.0],
+      "yaw_deg": 6.0,
+      "material_slot": "vehicle_rusted_blue",
+      "occluder": false,
+      "collider": true
+    },
+    {
+      "id": "prop_fixit_van",
+      "archetype": "vehicle_fixit_van",
+      "zone": "main_town_avenue",
+      "pos": [52.5, 1.25, -63.4],
+      "size": [5.6, 2.5, 2.4],
+      "yaw_deg": 0.0,
+      "material_slot": "vehicle_fixit_utility",
+      "occluder": true,
+      "collider": true
+    }
+  ],
+  "multimesh_buckets": [
+    {
+      "id": "mm_kerb_blocks",
+      "mesh_archetype": "kerb_segment",
+      "material_slot": "concrete_kerb",
+      "collider": false,
+      "max_instances": 64
+    },
+    {
+      "id": "mm_street_lamps",
+      "mesh_archetype": "lamp_post",
+      "material_slot": "iron_dark",
+      "collider": false,
+      "max_instances": 12
+    },
+    {
+      "id": "mm_garden_walls",
+      "mesh_archetype": "low_wall_segment",
+      "material_slot": "brick_weathered",
+      "collider": false,
+      "max_instances": 24
+    },
+    {
+      "id": "mm_rubble_brick",
+      "mesh_archetype": "rubble_chunk",
+      "material_slot": "brick_weathered",
+      "collider": false,
+      "max_instances": 48
+    },
+    {
+      "id": "mm_rubble_concrete",
+      "mesh_archetype": "rubble_chunk",
+      "material_slot": "concrete_kerb",
+      "collider": false,
+      "max_instances": 48
+    },
+    {
+      "id": "mm_domestic_debris_wood",
+      "mesh_archetype": "crate_shutter_prop",
+      "material_slot": "timber_warm",
+      "collider": false,
+      "max_instances": 24
+    },
+    {
+      "id": "mm_domestic_debris_metal",
+      "mesh_archetype": "bicycle_bin_prop",
+      "material_slot": "iron_dark",
+      "collider": false,
+      "max_instances": 16
+    },
+    {
+      "id": "mm_road_markings",
+      "mesh_archetype": "road_dash_card",
+      "material_slot": "paint_faded_white",
+      "collider": false,
+      "max_instances": 24
+    }
+  ],
+  "route_polylines": [
+    {
+      "id": "court_perimeter_loop",
+      "kind": "footpath",
+      "min_clear_width_m": 2.2,
+      "closed": true,
+      "points": [
+        [0.0, 0.0, -3.8],
+        [7.2, 0.0, -6.0],
+        [8.2, 0.0, -14.5],
+        [5.5, 0.0, -22.0],
+        [-5.5, 0.0, -22.0],
+        [-9.2, 0.0, -15.0],
+        [-8.2, 0.0, -6.5]
+      ]
+    },
+    {
+      "id": "dogleg_carriageway",
+      "kind": "carriageway",
+      "min_clear_width_m": 6.0,
+      "closed": false,
+      "points": [
+        [0.0, 0.0, -23.0],
+        [0.0, 0.0, -29.0],
+        [3.0, 0.0, -31.5],
+        [23.5, 0.0, -31.5],
+        [26.5, 0.0, -34.5],
+        [26.5, 0.0, -57.0]
+      ]
+    },
+    {
+      "id": "dogleg_footpath_inner_wn",
+      "kind": "footpath",
+      "min_clear_width_m": 1.5,
+      "closed": false,
+      "points": [
+        [-3.75, 0.0, -23.0],
+        [-3.75, 0.0, -32.5],
+        [-1.0, 0.0, -35.25],
+        [22.75, 0.0, -35.25],
+        [22.75, 0.0, -50.0]
+      ]
+    },
+    {
+      "id": "dogleg_footpath_outer_es",
+      "kind": "footpath",
+      "min_clear_width_m": 1.5,
+      "closed": false,
+      "points": [
+        [3.75, 0.0, -23.0],
+        [3.75, 0.0, -27.75],
+        [27.5, 0.0, -27.75],
+        [30.25, 0.0, -30.5],
+        [30.25, 0.0, -50.0]
+      ]
+    },
+    {
+      "id": "avenue_carriageway",
+      "kind": "carriageway",
+      "min_clear_width_m": 10.0,
+      "closed": false,
+      "points": [
+        [-26.0, 0.0, -57.0],
+        [26.5, 0.0, -57.0],
+        [76.0, 0.0, -57.0]
+      ]
+    }
+  ],
+  "occlusion_checks": {
+    "observer_points": [
+      { "id": "bedroom_door",  "pos": [1.9, 1.55, 8.4],   "camera_orbit_radius_m": 3.2, "camera_mode": "HORROR" },
+      { "id": "front_door",    "pos": [0.0, 1.55, 1.25],  "camera_orbit_radius_m": 3.2, "camera_mode": "HORROR" },
+      { "id": "porch",         "pos": [0.0, 1.85, -0.5],  "camera_orbit_radius_m": 5.0, "camera_mode": "EXPLORATION" },
+      { "id": "court_center",  "pos": [0.0, 1.55, -14.0], "camera_orbit_radius_m": 5.0, "camera_mode": "EXPLORATION" },
+      { "id": "exit_approach", "pos": [0.0, 1.55, -24.5], "camera_orbit_radius_m": 5.0, "camera_mode": "EXPLORATION" }
+    ],
+    "hidden_targets": [
+      { "id": "avenue_junction",    "pos": [26.5, 1.4, -57.0] },
+      { "id": "adult_threat_01",    "pos": [42.0, 1.4, -55.0] },
+      { "id": "adult_threat_02",    "pos": [46.5, 1.4, -58.0] },
+      { "id": "adult_threat_03",    "pos": [49.0, 1.4, -53.5] },
+      { "id": "fixit_van",          "pos": [52.5, 1.6, -63.4] },
+      { "id": "child_anchor_fixit", "pos": [52.0, 1.1, -66.1] }
+    ],
+    "reveal_station": {
+      "id": "post_bend_reveal",
+      "pos": [26.5, 1.55, -47.5],
+      "must_see_targets": ["avenue_junction", "adult_threat_01", "adult_threat_02", "adult_threat_03"]
+    }
+  },
+  "anchors": [
+    { "id": "anchor_player_wake",       "pos": [2.2, 0.0, 11.4],   "yaw_deg": 0.0,   "zone": "house_interior",   "indoor": true,  "story_gate": "P0_HOME_WAKE_WUDU_FAJR",               "spawn_at_boot": false },
+    { "id": "anchor_wudu_tap",          "pos": [-4.6, 0.0, 11.2],  "yaw_deg": 90.0,  "zone": "house_interior",   "indoor": true,  "story_gate": "P0_HOME_WAKE_WUDU_FAJR",               "spawn_at_boot": false },
+    { "id": "anchor_prayer_mat",        "pos": [0.3, 0.0, 10.4],   "yaw_deg": 0.0,   "zone": "house_interior",   "indoor": true,  "story_gate": "P0_HOME_WAKE_WUDU_FAJR",               "spawn_at_boot": false },
+    { "id": "anchor_front_door",        "pos": [0.0, 0.0, 1.25],   "yaw_deg": 0.0,   "zone": "house_interior",   "indoor": true,  "story_gate": "P1_HOUSE_EXPLORE",                     "spawn_at_boot": false },
+    { "id": "anchor_porch_spawn",       "pos": [0.0, 0.0, -2.5],   "yaw_deg": 0.0,   "zone": "quiet_court",      "indoor": false, "story_gate": "P2_QUIET_COURT",                       "spawn_at_boot": false },
+    { "id": "anchor_adult_01",          "pos": [42.0, 0.0, -55.0], "yaw_deg": 90.0,  "zone": "main_town_avenue", "indoor": false, "story_gate": "P3_CORNER_REVEAL_ADULT_THREAT",        "spawn_at_boot": false, "actor_role": "HOSTILE_AGENT" },
+    { "id": "anchor_adult_02",          "pos": [46.5, 0.0, -58.0], "yaw_deg": 90.0,  "zone": "main_town_avenue", "indoor": false, "story_gate": "P3_CORNER_REVEAL_ADULT_THREAT",        "spawn_at_boot": false, "actor_role": "HOSTILE_AGENT" },
+    { "id": "anchor_adult_03",          "pos": [49.0, 0.0, -53.5], "yaw_deg": 90.0,  "zone": "main_town_avenue", "indoor": false, "story_gate": "P3_CORNER_REVEAL_ADULT_THREAT",        "spawn_at_boot": false, "actor_role": "HOSTILE_AGENT" },
+    { "id": "anchor_fight_zone_center", "pos": [38.0, 0.0, -56.5], "yaw_deg": 0.0,   "zone": "main_town_avenue", "indoor": false, "story_gate": "P4_UNARMED_SURVIVAL_ESCAPE_PROMPT",    "spawn_at_boot": false },
+    { "id": "anchor_escape_run_start",  "pos": [62.0, 0.0, -57.0], "yaw_deg": -90.0, "zone": "main_town_avenue", "indoor": false, "story_gate": "P5_ESCAPE_RUN",                        "spawn_at_boot": false },
+    { "id": "anchor_bandage_pocket",    "pos": [72.0, 0.0, -51.5], "yaw_deg": 180.0, "zone": "main_town_avenue", "indoor": false, "story_gate": "P6_BANDAGE_RECOVERY",                  "spawn_at_boot": false },
+    { "id": "anchor_fixit_van",         "pos": [52.5, 0.0, -63.4], "yaw_deg": 0.0,   "zone": "main_town_avenue", "indoor": false, "story_gate": "P7_CHILD_DISCOVERY_FIXIT_VAN",         "spawn_at_boot": false, "prop_ref": "prop_fixit_van" },
+    { "id": "anchor_child_fixit",       "pos": [52.0, 0.0, -66.1], "yaw_deg": 180.0, "zone": "main_town_avenue", "indoor": false, "story_gate": "P7_CHILD_DISCOVERY_FIXIT_VAN",         "spawn_at_boot": false, "actor_role": "PROTECTED_CAMEO" },
+    { "id": "anchor_revolver_pickup",   "pos": [48.8, 0.0, -65.2], "yaw_deg": 0.0,   "zone": "main_town_avenue", "indoor": false, "story_gate": "P8_REVOLVER_JAM_OIL_MAINTENANCE_PIPE", "spawn_at_boot": false },
+    { "id": "anchor_pipe_pickup",       "pos": [56.8, 0.0, -65.5], "yaw_deg": 0.0,   "zone": "main_town_avenue", "indoor": false, "story_gate": "P8_REVOLVER_JAM_OIL_MAINTENANCE_PIPE", "spawn_at_boot": false },
+    { "id": "anchor_clinic_facade",     "pos": [82.0, 0.0, -66.5], "yaw_deg": 180.0, "zone": "main_town_avenue", "indoor": false, "story_gate": "POST_ACT1_HOOK",                       "spawn_at_boot": false }
+  ],
+  "triggers": [
+    {
+      "id": "trigger_dogleg_midpoint",
+      "pos": [14.0, 1.3, -31.5],
+      "size": [2.0, 2.6, 9.0],
+      "one_shot": true,
+      "required_direction": [1.0, 0.0, 0.0],
+      "min_dir_dot": 0.35,
+      "activates": "P2_DOGLEG_TRAVERSED"
+    },
+    {
+      "id": "trigger_corner_reveal",
+      "pos": [26.5, 1.3, -47.5],
+      "size": [9.0, 2.6, 2.0],
+      "one_shot": true,
+      "requires_trigger": "trigger_dogleg_midpoint",
+      "required_direction": [0.0, 0.0, -1.0],
+      "min_dir_dot": 0.35,
+      "activates": "P3_CORNER_REVEAL_ADULT_THREAT"
+    }
+  ],
+  "budget_limits": {
+    "max_mesh_instances": 56,
+    "max_multimesh_buckets": 10,
+    "max_multimesh_total_instances": 260,
+    "max_unique_materials": 16,
+    "max_estimated_triangles": 16000,
+    "max_colliders": 80,
+    "max_estimated_visible_draw_surfaces": 46,
+    "min_collider_dim_m": 0.5
+  }
+}
