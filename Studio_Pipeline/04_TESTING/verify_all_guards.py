@@ -8,9 +8,10 @@ _WIN_REPO = pathlib.Path(r"E:\NEIGHBORHOOD_SURVIVAL")
 REPO = _WIN_REPO if _WIN_REPO.exists() else pathlib.Path(__file__).resolve().parents[2]
 GAME = REPO / "Game"
 BASE_002A_TAG = "milestone-01-002a-v3-287a339"
-# Narrow approved exception (TASK_005A-3 / DEC-021): touch_input.gd evolved for keyed multi-owner HUD registry
-# and is verified by dedicated replacement contract guard GUARD_7B below.
-APPROVED_005A_EVOLVED_002A_FILES = {"Game/scripts/touch_input.gd"}
+# Narrow approved exceptions:
+# - TASK_005A-3 / DEC-021: touch_input.gd evolved for keyed multi-owner HUD registry -> GUARD_7B
+# - TASK_006 / DEC-024: project.godot run/main_scene launch switch -> GUARD_7C
+APPROVED_005A_EVOLVED_002A_FILES = {"Game/scripts/touch_input.gd", "Game/project.godot"}
 
 # 1. YAML check
 yml_path = REPO / ".github" / "workflows" / "build_android_private_dev.yml"
@@ -82,19 +83,19 @@ for lf in [GAME / "scripts" / "chunk_lab.gd", GAME / "scenes" / "chunk_lab.tscn"
             lab_bad.append(str(lf.relative_to(REPO)))
 print("GUARD_6_CHUNK_LAB_ISOLATED:", "PASS" if not lab_bad else f"FAIL ({lab_bad})")
 
-# 8. Frozen TASK_002A files match milestone-01-002a-v3-287a339 (narrow TASK_005A-3 exception for touch_input.gd verified by GUARD_7B)
+# 8. Frozen TASK_002A files match milestone-01-002a-v3-287a339
+# (narrow exceptions: touch_input.gd -> GUARD_7B, project.godot -> GUARD_7C)
 protected_002a_strict = [
     "Game/scripts/camera_rig.gd",
     "Game/scripts/tuning.gd",
     "Game/scripts/perf_logger.gd",
     "Game/scenes/main.tscn",
-    "Game/project.godot",
 ]
 changed_002a = subprocess.check_output(
     ["git", "-C", str(REPO), "diff", "--name-only", BASE_002A_TAG, "--", *protected_002a_strict],
     text=True
 ).strip()
-print("GUARD_7_002A_UNTOUCHED_FILES_INTACT:", "PASS (narrow TASK_005A-3 exception: touch_input.gd -> GUARD_7B)" if changed_002a == "" else f"FAIL ({changed_002a})")
+print("GUARD_7_002A_UNTOUCHED_FILES_INTACT:", "PASS (narrow exceptions: touch_input.gd -> GUARD_7B, project.godot -> GUARD_7C)" if changed_002a == "" else f"FAIL ({changed_002a})")
 
 # 8B. Replacement TouchInput, Mode-Switch Clearing & Multi-Owner HUD Registry contract guard (TASK_005A-2 / TASK_005A-3)
 touch_contract_issues = []
@@ -129,6 +130,35 @@ for hud_rel in ["scripts/debug_overlay.gd", "scripts/combat/combat_debug_panel.g
         touch_contract_issues.append(f"{hud_rel}:legacy_flat_set_ignore_rects")
 
 print("GUARD_7B_TOUCH_INPUT_AND_ROUTER_CONTRACT:", "PASS" if not touch_contract_issues else f"FAIL ({touch_contract_issues})")
+
+# 8C. Replacement Project Main Scene contract guard (TASK_006 / DEC-024)
+project_godot_issues = []
+allowed_main_scenes = {
+    'run/main_scene="res://scenes/main.tscn"',
+    'run/main_scene="res://scenes/act1_world_lab.tscn"',
+}
+try:
+    base_pg_lines = subprocess.check_output(
+        ["git", "-C", str(REPO), "show", f"{BASE_002A_TAG}:Game/project.godot"],
+        text=True, encoding="utf-8"
+    ).splitlines()
+    cur_pg_lines = (GAME / "project.godot").read_text(encoding="utf-8").splitlines()
+    if len(cur_pg_lines) != len(base_pg_lines):
+        project_godot_issues.append(f"line_count_changed:{len(base_pg_lines)}->{len(cur_pg_lines)}")
+    else:
+        diff_idxs = [i for i in range(len(base_pg_lines)) if cur_pg_lines[i] != base_pg_lines[i]]
+        if len(diff_idxs) > 1:
+            project_godot_issues.append(f"multiple_lines_changed:{[i + 1 for i in diff_idxs[:5]]}")
+        elif len(diff_idxs) == 1:
+            idx = diff_idxs[0]
+            if not base_pg_lines[idx].startswith("run/main_scene=") or not cur_pg_lines[idx].startswith("run/main_scene="):
+                project_godot_issues.append(f"non_main_scene_diff_at_line_{idx + 1}")
+        main_scene_lines = [ln for ln in cur_pg_lines if ln.startswith("run/main_scene=")]
+        if len(main_scene_lines) != 1 or main_scene_lines[0] not in allowed_main_scenes:
+            project_godot_issues.append(f"invalid_main_scene:{main_scene_lines}")
+except Exception as exc:
+    project_godot_issues.append(f"error:{exc}")
+print("GUARD_7C_PROJECT_MAIN_SCENE_ONLY:", "PASS" if not project_godot_issues else f"FAIL ({project_godot_issues})")
 
 # 9. tuning.json append-only provenance & range check (G2)
 tuning_bad = []
@@ -179,6 +209,6 @@ for sub in ["scripts", "tests", "resources", "scenes"]:
                     ell_hits.append(f"{f.relative_to(REPO)}:{ln_no}")
 print("GUARD_9_NO_ELLIPSES:", "PASS" if not ell_hits else f"FAIL ({ell_hits})")
 
-if any([missing_shas, docs_tracked, bad_dirs, bad_assets, hits, shadow_hits, lab_bad, changed_002a, touch_contract_issues, tuning_bad, ell_hits]):
+if any([missing_shas, docs_tracked, bad_dirs, bad_assets, hits, shadow_hits, lab_bad, changed_002a, touch_contract_issues, project_godot_issues, tuning_bad, ell_hits]):
     raise SystemExit(1)
 print("ALL_LOCAL_REPO_GUARDS: PASS")
