@@ -1,0 +1,7 @@
+      # Optional: add after the "Combat Loop Smoke Boot" step in build_android_private_dev.yml.
+      # --fixed-fps 60 is required: it makes the 60 Hz physics deterministic and unthrottled.
+      - name: Act 1 world lab (engine test)
+        run: |
+          echo "=== Act 1 World Lab (engine) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_act1_world_lab.gd 2>&1 | tee ci_logs/test_act1_world_lab.log
+          python3 Studio_Pipeline/04_TESTING/verify_act1_world_lab_static.py 2>&1 | tee ci_logs/act1_static.log
