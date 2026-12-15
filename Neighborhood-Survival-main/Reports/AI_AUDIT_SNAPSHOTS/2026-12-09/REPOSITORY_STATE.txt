@@ -1,0 +1,59 @@
+﻿NEIGHBORHOOD SURVIVAL - LOCAL REPOSITORY SNAPSHOT
+Captured: 2026-12-09 15:05:44 +05:00
+Project: E:\NEIGHBORHOOD_SURVIVAL
+Note: .git history is excluded from this audit ZIP.
+
+GIT ROOT
+E:/NEIGHBORHOOD_SURVIVAL
+
+CURRENT BRANCH
+task/004-greybox-combat-loop
+
+HEAD
+cad4a210bed04eb574193f7d38985e501bcbc95d
+
+STATUS
+## task/004-greybox-combat-loop...origin/task/004-greybox-combat-loop
+
+LOCAL BRANCHES
+  main                         3256e0e [origin/main: behind 3] chore(studio): complete Claude v2 spec, DeepSeek audit, and Gemini handoff for TASK_002A
+  showcase/002b-cc0-mannequin  e2625e2 [origin/task/002b-escape-run-chunks: ahead 3] docs(showcase): record CI run 48029011251 verification results
+  task/002a-greybox-controller 287a339 feat(task_002a): Free-Fire right-stick look, MANUAL yaw mode, Escape-scoped swipes & slide visual feedback
+  task/002b-escape-run-chunks  d66310b docs(milestone-02): close Stage B CI/audit docs, 4fd3b36 APK report & repo guards
+  task/003-combat-foundation   8fb43d3 docs(milestone-03): record TASK_003 CI APK 8eda6be verification and DEC-017
+* task/004-greybox-combat-loop cad4a21 [origin/task/004-greybox-combat-loop] docs(task-004): record Android CI run 48082561286 and ns_private_dev_fea7f17.apk
+  tooling/002a-device-harness  8aa3f7a chore(tooling): add dry-run TECNO BG6 device harness and Asset_Library validator
+
+REMOTE NAMES (URLs intentionally omitted)
+origin
+
+RECENT COMMITS
+cad4a21 (HEAD -> task/004-greybox-combat-loop, tag: milestone-04-combat-loop-cad4a21, origin/task/004-greybox-combat-loop) docs(task-004): record Android CI run 48082561286 and ns_private_dev_fea7f17.apk
+fea7f17 docs(task-004): record PASS_TASK_004 audit, verification report, and control state
+6806f21 feat(task-004): Batch D3 combat router, debug panel, loop host, scene, and S8.5-S8.7 verification
+3d3663e feat(task-004): D2 CombatStrikeRequest, CombatHitCheck, FightEligibilityAdapter & S8.1/S8.4 (46/46 pass)
+b61a1a2 feat(task-004): D1 tuning keys, CombatDummy, DummyThreatAgent FSM & golden S8 tests (34/34 pass)
+8fb43d3 (origin/task/003-combat-foundation, task/003-combat-foundation) docs(milestone-03): record TASK_003 CI APK 8eda6be verification and DEC-017
+8eda6be (tag: milestone-03-foundation-8eda6be) TASK_003: Add combat foundation, safety filter, prayer schedule, S5-S7 suites (389/389 pass) & PASS_TASK_003 audit
+e0be223 Enhance CI workflow with additional tests and checksCI: add TASK_003 S5-S7 suites and combat_foundation_test boot check
+c1bf0da (origin/task/002b-escape-run-chunks) docs(milestone-02): close Stage B CI/audit docs, 4fd3b36 APK report & repo guards
+4fd3b36 feat(002b-stage-b): complete VAULTING, Router, FightGate, ArenaTransition, DebugOverlay FIGHT & CC0 assets (247/247)
+a388ba9 Update build workflow to include fight_test_arena checks
+804d0d4 chore(002B): merge 002A v3 Free-Fire look, MANUAL yaw, Escape-scoped swipes & slide feedback (0be299b mirror)
+6e0857d docs(control): record green GitHub CI APK builds (47954136197, 47954840212)
+b2cadd7 chore(ci): add Stage A Guard 4/5 and S1/S2 suites on task/002b-escape-run-chunks
+4ac5625 feat(002B-stage-a): chunk pipeline, vault sensor, chunk_lab & S1/S2 suites (87b6a0c mirror)
+
+MILESTONE TAGS
+milestone-01-002a-e8e9c41
+milestone-01-002a-v3-287a339
+milestone-02-002b-stage-a
+milestone-02-002b-stageB-12e6562
+milestone-03-foundation-8eda6be
+milestone-04-combat-loop-cad4a21
+
+UNSTAGED CHANGE SUMMARY
+
+STAGED CHANGE SUMMARY
+
+UNTRACKED FILE LIST

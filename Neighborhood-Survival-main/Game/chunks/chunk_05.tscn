@@ -1,0 +1,129 @@
+[gd_scene load_steps=15 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.32, 0.34, 0.37, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.45, 0.48, 0.52, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vault"]
+albedo_color = Color(0.78, 0.56, 0.22, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_slide"]
+albedo_color = Color(0.28, 0.66, 0.48, 1)
+roughness = 0.8
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(16, 1, 56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(16, 1, 56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
+size = Vector3(1, 3.5, 56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+size = Vector3(1, 3.5, 56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_h01"]
+size = Vector3(4, 0.85, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_h01"]
+size = Vector3(4, 0.85, 0.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_lintel"]
+size = Vector3(5, 1.2, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lintel"]
+size = Vector3(5, 1.2, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_post"]
+size = Vector3(0.6, 2.4, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_post"]
+size = Vector3(0.6, 2.4, 0.6)
+
+[node name="Chunk05" type="Node3D"]
+
+[node name="EntrySocket" type="Marker3D" parent="."]
+
+[node name="ExitSocket" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -56)
+
+[node name="Geometry" type="StaticBody3D" parent="."]
+
+[node name="FloorCol" type="CollisionShape3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -28)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -28)
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("BoxMesh_floor")
+
+[node name="WallLeftCol" type="CollisionShape3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 1.75, -28)
+shape = SubResource("BoxShape3D_wall")
+
+[node name="WallLeftMesh" type="MeshInstance3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 1.75, -28)
+material_override = SubResource("StandardMaterial3D_wall")
+mesh = SubResource("BoxMesh_wall")
+
+[node name="WallRightCol" type="CollisionShape3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 1.75, -28)
+shape = SubResource("BoxShape3D_wall")
+
+[node name="WallRightMesh" type="MeshInstance3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 1.75, -28)
+material_override = SubResource("StandardMaterial3D_wall")
+mesh = SubResource("BoxMesh_wall")
+
+[node name="Hazards" type="Node3D" parent="."]
+
+[node name="Hazard_h01" type="StaticBody3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, -16)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hazards/Hazard_h01"]
+shape = SubResource("BoxShape3D_h01")
+
+[node name="PropVisual" type="Node3D" parent="Hazards/Hazard_h01"]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Hazards/Hazard_h01/PropVisual"]
+material_override = SubResource("StandardMaterial3D_vault")
+mesh = SubResource("BoxMesh_h01")
+
+[node name="Hazard_h02" type="StaticBody3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -40)
+
+[node name="LintelCol" type="CollisionShape3D" parent="Hazards/Hazard_h02"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+shape = SubResource("BoxShape3D_lintel")
+
+[node name="PostLeftCol" type="CollisionShape3D" parent="Hazards/Hazard_h02"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 1.2, 0)
+shape = SubResource("BoxShape3D_post")
+
+[node name="PostRightCol" type="CollisionShape3D" parent="Hazards/Hazard_h02"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 1.2, 0)
+shape = SubResource("BoxShape3D_post")
+
+[node name="PropVisual" type="Node3D" parent="Hazards/Hazard_h02"]
+
+[node name="LintelMesh" type="MeshInstance3D" parent="Hazards/Hazard_h02/PropVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+material_override = SubResource("StandardMaterial3D_slide")
+mesh = SubResource("BoxMesh_lintel")
+
+[node name="PostLeftMesh" type="MeshInstance3D" parent="Hazards/Hazard_h02/PropVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 1.2, 0)
+material_override = SubResource("StandardMaterial3D_slide")
+mesh = SubResource("BoxMesh_post")
+
+[node name="PostRightMesh" type="MeshInstance3D" parent="Hazards/Hazard_h02/PropVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 1.2, 0)
+material_override = SubResource("StandardMaterial3D_slide")
+mesh = SubResource("BoxMesh_post")

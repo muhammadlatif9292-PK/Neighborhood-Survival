@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "status": "OWNER_CONFIRMED",
+  "source": "Owner Bible v0.2 Sec 17 / PRAYER_SCHEDULE_AND_SAVE_CONTRACT",
+  "posture_clip_roles": [],
+  "periods": [
+    {
+      "id": "FAJR",
+      "units": [
+        { "kind": "FARZ", "rakahs": 2 },
+        { "kind": "SUNNAH", "rakahs": 2 }
+      ]
+    },
+    {
+      "id": "ZUHR",
+      "units": [
+        { "kind": "SUNNAH", "rakahs": 4 },
+        { "kind": "FARZ", "rakahs": 4 },
+        { "kind": "SUNNAH", "rakahs": 2 }
+      ]
+    },
+    {
+      "id": "ASR",
+      "units": [
+        { "kind": "FARZ", "rakahs": 4 }
+      ]
+    },
+    {
+      "id": "MAGHRIB",
+      "units": [
+        { "kind": "FARZ", "rakahs": 3 },
+        { "kind": "SUNNAH", "rakahs": 2 }
+      ]
+    },
+    {
+      "id": "ISHA",
+      "units": [
+        { "kind": "FARZ", "rakahs": 4 },
+        { "kind": "SUNNAH", "rakahs": 2 },
+        { "kind": "WITR", "rakahs": 3 }
+      ]
+    }
+  ]
+}

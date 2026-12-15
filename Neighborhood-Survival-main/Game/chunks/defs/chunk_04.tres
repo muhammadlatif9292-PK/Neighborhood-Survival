@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="ChunkDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://resources/chunk_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://resources/chunk_socket.gd" id="2_sock"]
+
+[sub_resource type="Resource" id="ChunkSocket_entry"]
+script = ExtResource("2_sock")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+road_half_width = 7.0
+floor_y = 0.0
+
+[sub_resource type="Resource" id="ChunkSocket_exit"]
+script = ExtResource("2_sock")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -48)
+road_half_width = 7.0
+floor_y = 0.0
+
+[resource]
+script = ExtResource("1_def")
+chunk_id = &"chunk_04"
+scene_path = "res://chunks/chunk_04.tscn"
+length_m = 48.0
+entry_socket = SubResource("ChunkSocket_entry")
+exit_socket = SubResource("ChunkSocket_exit")
+road_half_width = 7.0
+entry_profile = &"open"
+exit_profile = &"open"
+difficulty_rating = 0.35
+available_actions = PackedStringArray("DODGE")
+hazard_metadata = Array[Dictionary]([{
+"id": "h01",
+"kind": "dodge",
+"lane_x": -2.5,
+"recovery_m": 8.0,
+"required_action": "DODGE",
+"telegraph_m": 15.0,
+"width_m": 3.0,
+"z_m": 18.0
+}, {
+"id": "h02",
+"kind": "dodge",
+"lane_x": 2.5,
+"recovery_m": 8.0,
+"required_action": "DODGE",
+"telegraph_m": 14.0,
+"width_m": 3.0,
+"z_m": 32.0
+}])
+biome_id = &"greybox"

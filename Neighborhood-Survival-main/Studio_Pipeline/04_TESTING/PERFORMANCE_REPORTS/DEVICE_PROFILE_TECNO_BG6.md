@@ -1,0 +1,21 @@
+# DEVICE PROFILE — TECNO BG6 (VERIFIED VIA ADB)
+
+- **Captured Date**: `2026-12-06T20:34:40+05:00`
+- **ADB Serial**: `109973341V002618`
+- **Product / Model / Device**: `BG6-OP` / `TECNO BG6` (`TECNO-BG6`) — Tecno Spark Go 2024
+- **Android Version**: Android `13` (SDK `33`)
+- **Low-RAM Flag (`ro.config.low_ram`)**: `true` (Android Go Edition — strict background memory limits)
+- **SoC / CPU**: `ums9230` — `Unisoc T606` (`8` cores), ABIs: `arm64-v8a`, `armeabi-v7a`, `armeabi`
+- **GPU / Graphics Driver**: `ARM Mali-G57` (`OpenGL ES 3.2 v1.r40p0-01eac0...`, `ro.hardware.egl = mali`, `ro.opengles.version = 196610`)
+- **Texture Compression Verified**: Hardware `ASTC` (`GL_KHR_texture_compression_astc_ldr`, `hdr`, `sliced_3d`) + `ETC1`/`ETC2`
+- **Vulkan Feature**: `android.hardware.vulkan.level=1` (`version=4206592`) — Note: project targets `GL Compatibility` (`OpenGL ES 3.2` driver) per `TECH-1`
+- **Display**:
+  - Physical Size: `720 x 1612` (`1612 x 720` in landscape)
+  - Physical Density: `320` dpi (`density = 2.0`, `~269 dpi` physical; **`1 dp = 2.0 px`**, so `48 dp = 96 px` and `56 dp = 112 px`)
+  - Refresh Rate: Active `60.0 Hz` (`supportedModes`: `60.0 Hz` and `90.0 Hz`)
+  - Display Cutout: `80 px` (`40 dp`) top cutout (`Rect(312, 0 - 408, 80)`) — translates to a side edge safe-area inset in landscape mode
+- **Memory (`/proc/meminfo`)**:
+  - `MemTotal`: `3,861,584 kB` (`~3.68 GiB`)
+  - `MemAvailable` (idle snapshot): `1,384,028 kB` (`~1.32 GiB`)
+  - `MemFree`: `41,788 kB`; `Cached`: `1,345,356 kB`
+- **Internal Storage (`/data`)**: `53G` total, `42G` used, `11G` available (`79%` used)

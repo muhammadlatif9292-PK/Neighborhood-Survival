@@ -1,0 +1,142 @@
+import json
+import pathlib
+import re
+import subprocess
+import yaml
+
+REPO = pathlib.Path(r"E:\NEIGHBORHOOD_SURVIVAL")
+GAME = REPO / "Game"
+BASE_002A_TAG = "milestone-01-002a-v3-287a339"
+
+# 1. YAML check
+yml_path = REPO / ".github" / "workflows" / "build_android_private_dev.yml"
+yml_text = yml_path.read_text(encoding="utf-8")
+parsed_yml = yaml.safe_load(yml_text)
+required_shas = [
+    "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+    "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+    "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
+    "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+]
+missing_shas = [s for s in required_shas if s not in yml_text]
+print("GUARD_YAML:", "OK" if not missing_shas else f"MISSING {missing_shas}")
+
+# 2. Docs git tracking guard
+docs_tracked = subprocess.check_output(["git", "-C", str(REPO), "ls-files", "Docs/"], text=True).strip()
+print("GUARD_1_DOCS_UNTRACKED:", "PASS" if docs_tracked == "" else f"FAIL ({docs_tracked})")
+
+# 3. Forbidden folders
+bad_dirs = [str(d) for d in [GAME / "data", GAME / "docs", REPO / "Specs"] if d.exists()]
+print("GUARD_2_NO_FORBIDDEN_DIRS:", "PASS" if not bad_dirs else f"FAIL ({bad_dirs})")
+
+# 4. Forbidden media assets in Game/
+bad_exts = {".fbx", ".glb", ".gltf", ".obj", ".png", ".jpg", ".wav", ".ogg", ".mp3"}
+bad_assets = []
+for f in GAME.rglob("*"):
+    if ".godot" in f.parts:
+        continue
+    if f.is_file() and f.suffix.lower() in bad_exts:
+        bad_assets.append(str(f.relative_to(REPO)))
+print("GUARD_3_NO_MEDIA_IN_GAME:", "PASS" if not bad_assets else f"FAIL ({bad_assets})")
+
+# 5. Player decoupling guard (case-insensitive, whitelisting COMBAT enum and VaultPlan)
+player_txt = (GAME / "scripts" / "player.gd").read_text(encoding="utf-8")
+sanitized = re.sub(r"\bVaultPlan\b", "", player_txt)
+sanitized = re.sub(r"\bCOMBAT\b", "", sanitized)
+sanitized_lower = sanitized.lower()
+forbidden_tokens = [
+    "touchinput", "camerarig", "camera3d", "springarm",
+    "shapecast", "raycast", "vaultsensor", "vaultcandidate", "vaultobstacle",
+    "chunk", "rundirector", "fight", "hazard",
+    "weapon", "ammo", "hitbox", "hurtbox",
+    "damage", "enemy", "zombie", "inventory", "combat"
+]
+hits = [tok for tok in forbidden_tokens if tok in sanitized_lower]
+print("GUARD_4_PLAYER_DECOUPLED:", "PASS" if not hits else f"FAIL ({hits})")
+
+# 6. Zero Light3D shadow_enabled=true in chunks, chunk_lab, or fight_test_arena
+shadow_hits = []
+chunk_scene_targets = list((GAME / "chunks").glob("*.tscn")) + [GAME / "scenes" / "chunk_lab.tscn", GAME / "scenes" / "fight_test_arena.tscn"]
+for sf in chunk_scene_targets:
+    if sf.exists():
+        stxt = sf.read_text(encoding="utf-8")
+        if re.search(r"shadow_enabled\s*=\s*true", stxt, re.IGNORECASE):
+            shadow_hits.append(str(sf.relative_to(REPO)))
+print("GUARD_5_NO_SHADOW_LIGHTS_IN_CHUNKS:", "PASS" if not shadow_hits else f"FAIL ({shadow_hits})")
+
+# 7. Zero Player references in chunk_lab
+lab_bad = []
+for lf in [GAME / "scripts" / "chunk_lab.gd", GAME / "scenes" / "chunk_lab.tscn"]:
+    if lf.exists():
+        ltxt = lf.read_text(encoding="utf-8")
+        if re.search(r"\bPlayer\b|res://scenes/player\.tscn|res://scripts/player\.gd", ltxt):
+            lab_bad.append(str(lf.relative_to(REPO)))
+print("GUARD_6_CHUNK_LAB_ISOLATED:", "PASS" if not lab_bad else f"FAIL ({lab_bad})")
+
+# 8. Stage B protected 002A files match milestone-01-002a-v3-287a339 (excluding explicit Stage B unlocked scripts)
+protected_002a = [
+    "Game/scripts/touch_input.gd",
+    "Game/scripts/camera_rig.gd",
+    "Game/scripts/tuning.gd",
+    "Game/scripts/perf_logger.gd",
+    "Game/scenes/main.tscn",
+    "Game/project.godot",
+]
+changed_002a = subprocess.check_output(
+    ["git", "-C", str(REPO), "diff", "--name-only", BASE_002A_TAG, "--", *protected_002a],
+    text=True
+).strip()
+print("GUARD_7_002A_UNTOUCHED_FILES_INTACT:", "PASS" if changed_002a == "" else f"FAIL ({changed_002a})")
+
+# 9. tuning.json append-only provenance & range check (G2)
+tuning_bad = []
+try:
+    base_tuning_raw = subprocess.check_output(
+        ["git", "-C", str(REPO), "show", f"{BASE_002A_TAG}:Game/configuration/tuning.json"],
+        text=True, encoding="utf-8"
+    )
+    base_tuning = json.loads(base_tuning_raw)
+    cur_tuning = json.loads((GAME / "configuration" / "tuning.json").read_text(encoding="utf-8"))
+    def flatten(d, prefix=""):
+        out = {}
+        if isinstance(d, dict):
+            if "value" in d and "source" in d:
+                out[prefix] = d
+            else:
+                for k, v in d.items():
+                    if k == "schema_version":
+                        continue
+                    np = f"{prefix}.{k}" if prefix else k
+                    out.update(flatten(v, np))
+        return out
+    base_flat = flatten(base_tuning)
+    cur_flat = flatten(cur_tuning)
+    for k, v in base_flat.items():
+        if k not in cur_flat or cur_flat[k] != v:
+            tuning_bad.append(f"modified_or_deleted:{k}")
+    for k, v in cur_flat.items():
+        if k not in base_flat:
+            if not v.get("source") or not v.get("unit") or v.get("status") != "TEST":
+                tuning_bad.append(f"bad_meta:{k}")
+            val = v.get("value")
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                if "min" not in v or "max" not in v or not (v["min"] <= val <= v["max"]):
+                    tuning_bad.append(f"out_of_range:{k}")
+except Exception as exc:
+    tuning_bad.append(f"error:{exc}")
+print("GUARD_8_TUNING_APPEND_ONLY:", "PASS" if not tuning_bad else f"FAIL ({tuning_bad})")
+
+# 10. Zero ellipsis placeholder guard across all Game scripts/tests/resources/scenes
+ell_hits = []
+for sub in ["scripts", "tests", "resources", "scenes"]:
+    for f in (GAME / sub).rglob("*"):
+        if f.is_file():
+            for ln_no, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                s = line.strip()
+                if s == "..." or s.startswith("# ..."):
+                    ell_hits.append(f"{f.relative_to(REPO)}:{ln_no}")
+print("GUARD_9_NO_ELLIPSES:", "PASS" if not ell_hits else f"FAIL ({ell_hits})")
+
+if any([missing_shas, docs_tracked, bad_dirs, bad_assets, hits, shadow_hits, lab_bad, changed_002a, tuning_bad, ell_hits]):
+    raise SystemExit(1)
+print("ALL_LOCAL_REPO_GUARDS: PASS")

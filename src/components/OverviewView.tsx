@@ -20,6 +20,7 @@ interface OverviewViewProps {
   priorities: PriorityAction[];
   onTogglePriority: (id: string) => void;
   onNavigate: (view: NavSection) => void;
+  onPlayAct1: () => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -28,6 +29,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   priorities,
   onTogglePriority,
   onNavigate,
+  onPlayAct1,
 }) => {
   const [selectedMoment, setSelectedMoment] = useState<CoreMoment | null>(null);
 
@@ -40,6 +42,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         totalSystems={analytics.totalSystems}
         openQuestionsCount={analytics.openQuestionsCount}
         gameTitle={gameTitle}
+        onPlayAct1={onPlayAct1}
         onOpenStory={() => onNavigate('story')}
         onOpenSystems={() => onNavigate('systems')}
       />

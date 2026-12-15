@@ -1,0 +1,36 @@
+﻿AUDIO REVIEW - MANUALLY CHECK BEFORE UPLOADING
+CC0 sound effects may be included. Do not upload real children's recordings or identifying voices without appropriate permission.
+Review each listed audio file and its folder before sharing this ZIP.
+
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\doors\door_01.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\doors\door_02.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\doors\door_close_01.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\doors\door_close_02.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_01.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_02.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_wet_01.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_wet_02.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_wet_03.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_wood_01.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_wood_02.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_wood_03.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\footsteps\sfx100v2_footstep_wood_04.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\impacts\footstep_concrete_000.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\impacts\footstep_concrete_001.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\impacts\footstep_concrete_002.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\impacts\footstep_concrete_003.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\impacts\footstep_concrete_004.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\impacts\impactGeneric_light_000.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\impacts\impactGeneric_light_001.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\impacts\impactGeneric_light_002.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\ui\click_001.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\ui\click_002.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\ui\click_003.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\ui\click_004.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\ui\click_005.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\ui\confirmation_001.ogg
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\whoosh\Classic Swish 1.wav
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\whoosh\Classic Swish 2.wav
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\whoosh\Classic Swish 3.wav
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\whoosh\Combo 1.wav
+Asset_Library\00_CLEARED_SOURCE\Audio\CC0_Essential_SFX\whoosh\Combo 2.wav
