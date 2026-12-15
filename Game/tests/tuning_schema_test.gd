@@ -195,6 +195,25 @@ const REQUIRED_OTHER_KEYS := [
 	"combat_loop.budget.scene_max_meshes",
 	"combat_loop.budget.encounter_max_meshes",
 	"combat_loop.budget.memory_growth_mb",
+	# TASK_007 Act 1 survival loop keys (18)
+	"survival.player.max_hp",
+	"survival.player.invuln_after_hit_s",
+	"survival.player.invuln_after_respawn_s",
+	"survival.player.respawn_fade_s",
+	"survival.player.shove_cooldown_s",
+	"survival.player.shove_self_stagger_s",
+	"survival.adult.contact_damage",
+	"survival.adult.contact_cooldown_s",
+	"survival.adult.contact_range_m",
+	"survival.adult.shove_range_m",
+	"survival.adult.shove_arc_deg",
+	"survival.adult.shove_distance_m",
+	"survival.adult.shove_stagger_s",
+	"survival.escape.ready_hp_threshold",
+	"survival.escape.chase_unlock_s",
+	"survival.escape.chunk_terminal_dist_m",
+	"survival.escape.chunk_terminal_count",
+	"survival.escape.fade_s",
 ]
 
 var _passed: int = 0

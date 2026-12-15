@@ -22,6 +22,16 @@ const CHARACTER_VISUAL_SCRIPT := preload("res://scripts/act1_character_visual.gd
 const INFECTED_SCRIPT := preload("res://scripts/act1_infected_adult.gd")
 const HUD_SCRIPT := preload("res://scripts/act1_hud.gd")
 const MOUSE_LOOK_SCRIPT := preload("res://scripts/act1_mouse_look.gd")
+const SURVIVAL_CONTROLLER_SCRIPT := preload("res://scripts/act1_survival_controller.gd")
+const SURVIVAL_HUD_SCRIPT := preload("res://scripts/act1_survival_hud.gd")
+const CHUNK_VALIDATOR_SCRIPT := preload("res://scripts/chunks/chunk_pair_validator.gd")
+const CHUNK_DIRECTOR_SCRIPT := preload("res://scripts/chunks/run_director.gd")
+const CHUNK_MANAGER_SCRIPT := preload("res://scripts/chunks/chunk_manager.gd")
+
+const CHUNK_LIBRARY_PATH := "res://chunks/chunk_library.tres"
+const CHUNK_PAIRS_PATH := "res://configuration/chunk_pairs.json"
+const AVENUE_BREACH_X_MIN := 16.0
+const AVENUE_BREACH_X_MAX := 32.0
 
 const PLAYER_START := Vector3(0.40, 0.05, 1.20)
 
@@ -64,6 +74,11 @@ var _player: Player = null
 var _camera_rig: CameraRig = null
 var _hud: Control = null
 var _infected: CharacterBody3D = null
+var _survival_controller: Node = null
+var _survival_hud: CanvasLayer = null
+var _chunk_manager: Node = null
+var _run_director: RefCounted = null
+var _escape_barricade: StaticBody3D = null
 
 var _world_built: bool = false
 var _fan_pivot: Node3D = null
@@ -117,6 +132,22 @@ func get_infected() -> CharacterBody3D:
 	return null
 
 
+func get_survival_controller() -> Node:
+	return _survival_controller
+
+
+func get_survival_hud() -> CanvasLayer:
+	return _survival_hud
+
+
+func get_chunk_manager() -> Node:
+	return _chunk_manager
+
+
+func get_escape_barricade() -> StaticBody3D:
+	return _escape_barricade
+
+
 func has_reveal_fired() -> bool:
 	return _reveal_fired
 
@@ -133,6 +164,7 @@ func _build_world() -> void:
 	_build_triggers()
 	_batch_static_boxes()
 	_build_hud()
+	_setup_survival_loop()
 	_prev_player_z = _player.global_position.z
 	_player.process_mode = Node.PROCESS_MODE_INHERIT
 	_world_built = true
@@ -765,18 +797,23 @@ func _build_avenue() -> void:
 	_box(_arena, "AvenueFootpathNorth", Vector3(0.0, -0.045, AVENUE_Z_NORTH + 0.75), Vector3(width, 0.18, ROAD_FOOTPATH_WIDTH), _m["sidewalk"], false)
 	for k in range(-5, 6):
 		_box(_arena, "AvenueMark_%d" % k, Vector3(float(k) * 5.6, 0.004, -81.0), Vector3(2.4, 0.012, 0.14), _m["marking"], false)
-	# Building rows: south row has the connector mouth gap.
+	# Building rows: south row has the connector mouth gap; north row splits around the 16 m escape breach.
 	var gap_lo := CONNECTOR_PATH[4].x - FLANK_CENTER_OFFSET - FLANK_THICKNESS * 0.5
 	var gap_hi := CONNECTOR_PATH[4].x + FLANK_CENTER_OFFSET + FLANK_THICKNESS * 0.5
 	var south_z := AVENUE_Z_SOUTH + 3.0
 	_building_row("AvenueSouthRowWest", -AVENUE_HALF_X, gap_lo, south_z, 6.0, 1.0)
 	_building_row("AvenueSouthRowEast", gap_hi, AVENUE_HALF_X, south_z, 6.0, 1.0)
-	_building_row("AvenueNorthRow", -AVENUE_HALF_X, AVENUE_HALF_X, AVENUE_Z_NORTH - 3.0, 6.0, -1.0)
+	_building_row("AvenueNorthRowWest", -AVENUE_HALF_X, AVENUE_BREACH_X_MIN, AVENUE_Z_NORTH - 3.0, 6.0, -1.0)
+	_building_row("AvenueNorthRowEast", AVENUE_BREACH_X_MAX, AVENUE_HALF_X, AVENUE_Z_NORTH - 3.0, 6.0, -1.0)
+	_box(_arena, "AvenueBreachRoad", Vector3(24.0, -0.09, -91.0), Vector3(16.0, 0.18, 6.0), _m["road"], false)
+	_escape_barricade = _box(_arena, "EscapeBarricade", Vector3(24.0, 3.3, -91.0), Vector3(16.0, 6.6, 6.0), _m["wood"], true) as StaticBody3D
+	_box(_arena, "EscapeBollardWest", Vector3(18.0, 0.55, -87.3), Vector3(3.8, 1.1, 1.2), _m["brick_dark"], true)
+	_box(_arena, "EscapeBollardEast", Vector3(30.0, 0.55, -87.3), Vector3(3.8, 1.1, 1.2), _m["brick_dark"], true)
 	_box(_arena, "AvenueBoundaryWest", Vector3(-AVENUE_HALF_X - 0.5, FLANK_HEIGHT * 0.5, -81.0), Vector3(1.0, FLANK_HEIGHT, 26.0), _m["brick_dark"], true)
 	_box(_arena, "AvenueBoundaryEast", Vector3(AVENUE_HALF_X + 0.5, FLANK_HEIGHT * 0.5, -81.0), Vector3(1.0, FLANK_HEIGHT, 26.0), _m["brick_dark"], true)
 	# Wreckage lives in the parking bays; the 6 m carriageway stays clear.
 	_box(_arena, "AvenueWreckCarA", Vector3(-6.5, 0.65, -76.75), Vector3(4.3, 1.3, 1.9), _m["car_a"], true, 0.05)
-	_box(_arena, "AvenueWreckCarB", Vector3(24.0, 0.65, -85.2), Vector3(4.3, 1.3, 1.9), _m["car_b"], true, -0.08)
+	_box(_arena, "AvenueWreckCarB", Vector3(-22.0, 0.65, -85.2), Vector3(4.3, 1.3, 1.9), _m["car_b"], true, -0.08)
 	_box(_arena, "AvenueStalledVan", Vector3(-15.0, 0.85, -85.3), Vector3(5.0, 1.7, 2.1), _m["van"], true, 0.05)
 	_box(_arena, "AvenueOverturnedBin", Vector3(3.0, 0.45, -86.9), Vector3(0.7, 0.9, 0.7), _m["metal"], true, 0.4)
 	_box(_arena, "AvenueDebrisPlank", Vector3(1.5, 0.05, -76.6), Vector3(1.6, 0.08, 0.25), _m["wood_light"], false, 0.5)
@@ -883,6 +920,8 @@ func _spawn_first_infected() -> void:
 	adult.connect("contact_made", _on_infected_contact)
 	_arena.add_child(adult)
 	_infected = adult
+	if _survival_controller != null and is_instance_valid(_survival_controller):
+		_survival_controller.call("register_adult", adult)
 	infected_revealed.emit(adult)
 
 
@@ -897,12 +936,13 @@ func _connector_route() -> PackedVector3Array:
 	return route
 
 
-func _on_infected_contact(_target: Node3D) -> void:
+func _on_infected_contact(target: Node3D) -> void:
+	if _survival_controller != null and is_instance_valid(_survival_controller):
+		_survival_controller.call("on_adult_contact", _infected, target)
 	if _contact_fired:
 		return
 	_contact_fired = true
-	# First contact uses the existing stagger system. Damage values, the unarmed fighting
-	# set and the Escape Run hand-off are separate owner-gated work (see TASK_006 report).
+	# First contact preserves TASK_006 stage and stagger verification; survival loop handles repeats.
 	_player.apply_stagger()
 	_set_stage(&"first_contact", "THE MAIN ROAD  /  FIRST CONTACT", "It caught you. Get away from it.")
 	if _hud != null:
@@ -910,12 +950,84 @@ func _on_infected_contact(_target: Node3D) -> void:
 	first_contact.emit(_infected)
 
 
+func _despawn_adults_for_survival() -> void:
+	if _infected != null and is_instance_valid(_infected):
+		_infected.queue_free()
+	_infected = null
+
+
+func _respawn_adults_for_survival() -> void:
+	_despawn_adults_for_survival()
+	_spawn_first_infected()
+
+
+func _setup_survival_loop() -> void:
+	if _survival_controller != null and is_instance_valid(_survival_controller):
+		return
+	var ctrl := SURVIVAL_CONTROLLER_SCRIPT.new()
+	ctrl.name = "Act1SurvivalController"
+	add_child(ctrl)
+	_survival_controller = ctrl
+
+	var main_root: Node = _subviewport.get_parent().get_parent()
+	var router: Node = main_root.get_node_or_null("GameplayRouter") if main_root != null else null
+	var touch: Node = main_root.get_node_or_null("TouchInput") if main_root != null else null
+	var vault_sensor: Node = _subviewport.get_node_or_null("VaultSensor")
+	ctrl.call("bind_actors", _player, router, touch, vault_sensor)
+
+	if _escape_barricade != null and is_instance_valid(_escape_barricade):
+		var b_shape := _escape_barricade.get_node_or_null("CollisionShape3D") as CollisionShape3D
+		var b_mesh := _escape_barricade.get_node_or_null("Mesh") as MeshInstance3D
+		ctrl.call("bind_barricade", _escape_barricade, b_shape, b_mesh)
+
+	_init_escape_chunk_manager()
+	if _chunk_manager != null and is_instance_valid(_chunk_manager):
+		ctrl.call("bind_chunk_manager", _chunk_manager)
+
+	ctrl.call("bind_adult_callbacks", Callable(self, "_despawn_adults_for_survival"), Callable(self, "_respawn_adults_for_survival"))
+
+	if main_root != null:
+		var surv_hud := SURVIVAL_HUD_SCRIPT.new() as CanvasLayer
+		main_root.add_child(surv_hud)
+		_survival_hud = surv_hud
+		ctrl.call("bind_hud", surv_hud)
+
+
+func _init_escape_chunk_manager() -> void:
+	if _chunk_manager != null and is_instance_valid(_chunk_manager):
+		return
+	if not ResourceLoader.exists(CHUNK_LIBRARY_PATH):
+		return
+	var lib := ResourceLoader.load(CHUNK_LIBRARY_PATH) as ChunkLibrary
+	if lib == null:
+		return
+	var loop := Engine.get_main_loop() as SceneTree
+	var tuning_node: Node = loop.root.get_node_or_null("Tuning") if (loop != null and loop.root != null) else null
+	var expected_hash: String = CHUNK_VALIDATOR_SCRIPT.compute_library_hash(lib, tuning_node)
+	var pairs: ChunkPairValidator.PairMatrix = CHUNK_VALIDATOR_SCRIPT.PairMatrix.load_json(CHUNK_PAIRS_PATH, lib, expected_hash)
+	if pairs == null:
+		return
+	var director := CHUNK_DIRECTOR_SCRIPT.new()
+	director.setup(lib, pairs, tuning_node)
+	director.reset(-1)
+	_run_director = director
+
+	var mgr := CHUNK_MANAGER_SCRIPT.new()
+	mgr.name = "ChunkManager"
+	_arena.add_child(mgr)
+	if not mgr.setup(director, pairs, lib):
+		mgr.queue_free()
+		return
+	mgr.set_follow_target(_player)
+	_chunk_manager = mgr
+
+
 # --------------------------------------------------------------------------- batching
 
 func _is_animated_visual(mesh_instance: MeshInstance3D) -> bool:
 	var current: Node = mesh_instance
 	while current != null and current != _arena:
-		if current == _fan_pivot or current == _front_door or current == _bedroom_door:
+		if current == _fan_pivot or current == _front_door or current == _bedroom_door or current == _escape_barricade:
 			return true
 		if _curtain_pivots.has(current) or _tree_canopies.has(current):
 			return true

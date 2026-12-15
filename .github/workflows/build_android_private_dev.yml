@@ -263,6 +263,13 @@ jobs:
           godot --headless --fixed-fps 60 --path Game -s res://tests/test_act1_world_lab.gd 2>&1 | tee ci_logs/test_act1_world_lab.log
           python3 Studio_Pipeline/04_TESTING/verify_act1_world_lab_static.py 2>&1 | tee ci_logs/act1_static.log
 
+      - name: Act 1 survival loop (engine test)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== Act 1 Survival Loop (engine) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_act1_survival.gd 2>&1 | tee ci_logs/test_act1_survival.log
+
       - name: Stamp build_info.json & export PRIVATE_DEV debug APK
         shell: bash
         run: |

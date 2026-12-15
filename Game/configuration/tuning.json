@@ -1873,5 +1873,157 @@
         "status": "TEST"
       }
     }
+  },
+  "survival": {
+    "player": {
+      "max_hp": {
+        "value": 100.0,
+        "min": 10.0,
+        "max": 500.0,
+        "unit": "hp",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "invuln_after_hit_s": {
+        "value": 1.0,
+        "min": 0.0,
+        "max": 10.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "invuln_after_respawn_s": {
+        "value": 1.5,
+        "min": 0.0,
+        "max": 10.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "respawn_fade_s": {
+        "value": 0.4,
+        "min": 0.05,
+        "max": 3.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "shove_cooldown_s": {
+        "value": 0.9,
+        "min": 0.1,
+        "max": 5.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "shove_self_stagger_s": {
+        "value": 0.4,
+        "min": 0.0,
+        "max": 2.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      }
+    },
+    "adult": {
+      "contact_damage": {
+        "value": 20.0,
+        "min": 1.0,
+        "max": 100.0,
+        "unit": "hp",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "contact_cooldown_s": {
+        "value": 1.5,
+        "min": 0.1,
+        "max": 10.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "contact_range_m": {
+        "value": 1.8,
+        "min": 0.5,
+        "max": 5.0,
+        "unit": "m",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "shove_range_m": {
+        "value": 2.0,
+        "min": 0.5,
+        "max": 5.0,
+        "unit": "m",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "shove_arc_deg": {
+        "value": 60.0,
+        "min": 10.0,
+        "max": 180.0,
+        "unit": "deg",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "shove_distance_m": {
+        "value": 1.5,
+        "min": 0.2,
+        "max": 6.0,
+        "unit": "m",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "shove_stagger_s": {
+        "value": 1.0,
+        "min": 0.1,
+        "max": 5.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      }
+    },
+    "escape": {
+      "ready_hp_threshold": {
+        "value": 30.0,
+        "min": 1.0,
+        "max": 100.0,
+        "unit": "hp",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "chase_unlock_s": {
+        "value": 3.5,
+        "min": 0.5,
+        "max": 30.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "chunk_terminal_dist_m": {
+        "value": 240.0,
+        "min": 40.0,
+        "max": 2000.0,
+        "unit": "m",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "chunk_terminal_count": {
+        "value": 5,
+        "min": 1,
+        "max": 50,
+        "unit": "count",
+        "source": "TASK_007",
+        "status": "TEST"
+      },
+      "fade_s": {
+        "value": 0.3,
+        "min": 0.05,
+        "max": 3.0,
+        "unit": "s",
+        "source": "TASK_007",
+        "status": "TEST"
+      }
+    }
   }
 }

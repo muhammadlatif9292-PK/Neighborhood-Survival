@@ -32,6 +32,13 @@ var _stuck_anchor: Vector3 = Vector3.ZERO
 var _detour_remaining: float = 0.0
 var _detour_sign: float = 1.0
 var _contact_cooldown: float = 0.0
+var _stagger_remaining_s: float = 0.0
+var _shove_remaining_s: float = 0.0
+var _shove_velocity: Vector3 = Vector3.ZERO
+var _last_clamped_push_m: float = 0.0
+
+const SHOVE_DURATION_S: float = 0.25
+const SHOVE_WALL_CLEARANCE_M: float = 0.30
 
 
 func _ready() -> void:
@@ -136,11 +143,61 @@ func get_distance_to_target() -> float:
 	return Vector2(to_target.x, to_target.z).length()
 
 
+func is_staggered() -> bool:
+	return _stagger_remaining_s > 0.0 or _shove_remaining_s > 0.0
+
+
+func get_last_clamped_push_m() -> float:
+	return _last_clamped_push_m
+
+
+## Applies physical shove knockback clamped against world walls and sets stun stagger duration.
+func apply_shove(direction: Vector3, distance_m: float, stagger_s: float) -> void:
+	var dir_xz := Vector3(direction.x, 0.0, direction.z)
+	if dir_xz.length_squared() <= 0.0001:
+		dir_xz = -global_transform.basis.z
+		dir_xz.y = 0.0
+	if dir_xz.length_squared() <= 0.0001:
+		dir_xz = Vector3.FORWARD
+	dir_xz = dir_xz.normalized()
+
+	var clamped_dist := maxf(0.0, distance_m)
+	if is_inside_tree() and get_world_3d() != null and clamped_dist > 0.001:
+		var space := get_world_3d().direct_space_state
+		if space != null:
+			var ray_origin := global_position + Vector3(0.0, 0.9, 0.0)
+			var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + dir_xz * clamped_dist, WORLD_MASK)
+			var excludes: Array[RID] = [get_rid()]
+			if target != null and is_instance_valid(target):
+				excludes.append(target.get_rid())
+			query.exclude = excludes
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				var hit_dist := ray_origin.distance_to(hit.position as Vector3)
+				clamped_dist = maxf(0.0, hit_dist - SHOVE_WALL_CLEARANCE_M)
+
+	_last_clamped_push_m = clamped_dist
+	_shove_remaining_s = SHOVE_DURATION_S if clamped_dist > 0.001 else 0.0
+	_shove_velocity = dir_xz * (clamped_dist / SHOVE_DURATION_S) if _shove_remaining_s > 0.0 else Vector3.ZERO
+	_stagger_remaining_s = maxf(_stagger_remaining_s, maxf(0.0, stagger_s))
+	_contact_cooldown = maxf(_contact_cooldown, maxf(0.25, stagger_s))
+
+
 func _physics_process(delta: float) -> void:
 	_contact_cooldown = maxf(0.0, _contact_cooldown - delta)
+	if _shove_remaining_s > 0.0:
+		var step_dt := minf(delta, _shove_remaining_s)
+		_shove_remaining_s = maxf(0.0, _shove_remaining_s - delta)
+		move_and_collide(_shove_velocity * step_dt)
+	if _stagger_remaining_s > 0.0:
+		_stagger_remaining_s = maxf(0.0, _stagger_remaining_s - delta)
 	var distance := get_distance_to_target()
-	var chasing := distance > stopping_distance and distance <= aware_distance
-	if chasing:
+	var staggered := is_staggered()
+	var chasing := (not staggered) and distance > stopping_distance and distance <= aware_distance
+	if staggered:
+		velocity.x = move_toward(velocity.x, 0.0, 9.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 9.0 * delta)
+	elif chasing:
 		var flat := target.global_position - global_position
 		flat.y = 0.0
 		var direction := _steer(_desired_direction(), delta)
@@ -157,8 +214,8 @@ func _physics_process(delta: float) -> void:
 			var face := target.global_position - global_position
 			rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), clampf(delta * 4.0, 0.0, 1.0))
 	if _visual != null:
-		_visual.set_threatening(distance <= 2.4)
-	if distance <= contact_distance and _contact_cooldown <= 0.0:
+		_visual.set_threatening((not staggered) and distance <= 2.4)
+	if (not staggered) and distance <= contact_distance and _contact_cooldown <= 0.0:
 		_contact_cooldown = 2.0
 		contact_made.emit(target)
 	if not is_on_floor():
