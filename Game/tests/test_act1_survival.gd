@@ -506,9 +506,9 @@ func _run_b3_tests() -> void:
 	var start_origin: Transform3D = ctrl.call("get_last_chunk_start_origin")
 	var hp_at_escape_start := float(ctrl.call("get_hp"))
 	_check(
-		hp_hit_ok and int(ctrl.call("get_phase")) == Act1SurvivalController.EscapePhase.ESCAPING and (not bool(ctrl.call("is_barricade_solid"))) and get_nodes_in_group(&"adult_infected").is_empty() and is_equal_approx(start_origin.origin.y, 0.0) and is_equal_approx(start_origin.origin.x, 24.0) and player.get_gameplay_mode() == Player.GameplayMode.ESCAPE and (not touch.has_ignore_rect_owner(&"act1_survival_hud_shove")) and int(cm_stats_start.get("active_roots", 0)) >= 1,
+		hp_hit_ok and int(ctrl.call("get_phase")) == Act1SurvivalController.EscapePhase.ESCAPING and (not bool(ctrl.call("is_barricade_solid"))) and (not barricade.visible) and get_nodes_in_group(&"adult_infected").is_empty() and is_equal_approx(start_origin.origin.y, 0.0) and is_equal_approx(start_origin.origin.x, 24.0) and player.get_gameplay_mode() == Player.GameplayMode.ESCAPE and (not touch.has_ignore_rect_owner(&"act1_survival_hud_shove")) and int(cm_stats_start.get("active_roots", 0)) >= 1,
 		"b3_04_breach_starts_chunk_run_at_y0_despawns_adults_switches_escape",
-		"phase=%d sol=%s adults=%d y=%.2f mode=%d roots=%d" % [int(ctrl.call("get_phase")), str(ctrl.call("is_barricade_solid")), get_nodes_in_group(&"adult_infected").size(), start_origin.origin.y, player.get_gameplay_mode(), int(cm_stats_start.get("active_roots", 0))]
+		"phase=%d sol=%s vis=%s adults=%d y=%.2f mode=%d roots=%d" % [int(ctrl.call("get_phase")), str(ctrl.call("is_barricade_solid")), str(barricade.visible), get_nodes_in_group(&"adult_infected").size(), start_origin.origin.y, player.get_gameplay_mode(), int(cm_stats_start.get("active_roots", 0))]
 	)
 
 	# b3_05: Advance chunk progress to terminal -> stop_run -> await physics -> barricade restored -> Safe Pocket with wounded HP
@@ -518,9 +518,9 @@ func _run_b3_tests() -> void:
 	await _frames(36) # fade (0.3s = 18f) + physics_frame + settle
 	var cm_stats_end: Dictionary = chunk_mgr.call("get_stats")
 	_check(
-		int(ctrl.call("get_phase")) == Act1SurvivalController.EscapePhase.COMPLETED and bool(ctrl.call("is_escape_completed")) and int(cm_stats_end.get("active_roots", -1)) == 0 and bool(ctrl.call("is_barricade_solid")) and player.global_position.distance_to(Act1SurvivalController.SAFE_POCKET_POS) < 0.45 and player.get_gameplay_mode() == Player.GameplayMode.EXPLORATION and hp_at_escape_start < 100.0 and is_equal_approx(float(ctrl.call("get_hp")), hp_at_escape_start) and get_nodes_in_group(&"adult_infected").is_empty() and touch.has_ignore_rect_owner(&"act1_survival_hud_shove"),
+		int(ctrl.call("get_phase")) == Act1SurvivalController.EscapePhase.COMPLETED and bool(ctrl.call("is_escape_completed")) and int(cm_stats_end.get("active_roots", -1)) == 0 and bool(ctrl.call("is_barricade_solid")) and barricade.visible and player.global_position.distance_to(Act1SurvivalController.SAFE_POCKET_POS) < 0.45 and player.get_gameplay_mode() == Player.GameplayMode.EXPLORATION and hp_at_escape_start < 100.0 and is_equal_approx(float(ctrl.call("get_hp")), hp_at_escape_start) and get_nodes_in_group(&"adult_infected").is_empty() and touch.has_ignore_rect_owner(&"act1_survival_hud_shove"),
 		"b3_05_terminal_stops_chunks_restores_barricade_returns_to_safe_pocket_wounded",
-		"phase=%d roots=%d sol=%s pos=%s mode=%d hp=%.1f exp=%.1f" % [int(ctrl.call("get_phase")), int(cm_stats_end.get("active_roots", -1)), str(ctrl.call("is_barricade_solid")), str(player.global_position), player.get_gameplay_mode(), float(ctrl.call("get_hp")), hp_at_escape_start]
+		"phase=%d roots=%d sol=%s vis=%s pos=%s mode=%d hp=%.1f exp=%.1f" % [int(ctrl.call("get_phase")), int(cm_stats_end.get("active_roots", -1)), str(ctrl.call("is_barricade_solid")), str(barricade.visible), str(player.global_position), player.get_gameplay_mode(), float(ctrl.call("get_hp")), hp_at_escape_start]
 	)
 
 	# b3_06: Second escape attempt is blocked once COMPLETED
@@ -546,6 +546,50 @@ func _run_b3_tests() -> void:
 		is_equal_approx(float(snap0.get("distance_m", -1.0)), 0.0) and active_mid >= 1 and active_zero == 0,
 		"b3_07_stop_run_idempotent_and_resets_distance_cleanly",
 		"d0=%.1f mid=%d end=%d" % [float(snap0.get("distance_m", -1.0)), active_mid, active_zero]
+	)
+
+	# b3_08: HUD overlap regression — HPPanel & EscapePromptBanner stay clear of DebugOverlay ButtonGrid & TelemetryPanel
+	var dbg := lab.get_node("DebugOverlay")
+	var grid_ctrl := dbg.get_node("SafeRoot/ButtonGrid") as Control
+	var tel_ctrl := dbg.get_node("SafeRoot/TelemetryPanel") as Control
+	var grid_rect := Rect2(dbg.get_node("SafeRoot").position + grid_ctrl.position, grid_ctrl.size)
+	var tel_rect := Rect2(dbg.get_node("SafeRoot").position + tel_ctrl.position, tel_ctrl.size)
+	var hp_rect: Rect2 = hud.call("get_hp_panel_rect")
+	var esc_rect: Rect2 = hud.call("get_escape_banner_rect")
+	_check(
+		(not hp_rect.intersects(grid_rect)) and (not hp_rect.intersects(tel_rect)) and (not esc_rect.intersects(grid_rect)) and (not esc_rect.intersects(tel_rect)) and (not hp_rect.intersects(esc_rect)),
+		"b3_08_hud_panels_clear_debug_buttons_telemetry_and_each_other",
+		"hp=%s esc=%s grid=%s tel=%s" % [str(hp_rect), str(esc_rect), str(grid_rect), str(tel_rect)]
+	)
+
+	# b3_09: ControlHints sits cleanly above DebugOverlay WatermarkLabel
+	var hints := lab.get_node("Act1HUDLayer/Act1HUD/ControlHints") as Control
+	var story := lab.get_node("Act1HUDLayer/Act1HUD/StoryPanel") as Control
+	_check(
+		hints != null and hints.offset_bottom <= -40.0 and story != null and story.offset_bottom <= hints.offset_top - 4.0,
+		"b3_09_act1_hints_and_story_clear_watermark_strip",
+		"hint_bot=%.1f story_bot=%.1f hint_top=%.1f" % [hints.offset_bottom, story.offset_bottom, hints.offset_top]
+	)
+
+	# b3_10: Live Escape directional compass helper formats all 4 headings accurately
+	var cue_ahead: String = Act1SurvivalHud.format_breach_cue(Vector3.FORWARD, Vector3.RIGHT, Vector3(24.0, 0.0, -78.0), Vector3(24.0, 0.0, -88.0))
+	var cue_back: String = Act1SurvivalHud.format_breach_cue(Vector3.BACK, Vector3.LEFT, Vector3(24.0, 0.0, -78.0), Vector3(24.0, 0.0, -88.0))
+	var cue_left: String = Act1SurvivalHud.format_breach_cue(Vector3.RIGHT, Vector3.BACK, Vector3(24.0, 0.0, -78.0), Vector3(24.0, 0.0, -88.0))
+	var cue_right: String = Act1SurvivalHud.format_breach_cue(Vector3.LEFT, Vector3.FORWARD, Vector3(24.0, 0.0, -78.0), Vector3(24.0, 0.0, -88.0))
+	_check(
+		("AHEAD" in cue_ahead) and ("TURN AROUND" in cue_back) and ("LEFT" in cue_left) and ("RIGHT" in cue_right),
+		"b3_10_escape_compass_guides_ahead_back_left_right",
+		"%s | %s | %s | %s" % [cue_ahead, cue_back, cue_left, cue_right]
+	)
+
+	# b3_11: Escape Arch landmarks present and standalone PairMatrix entry validation succeeds
+	var arch_hdr := arena.get_node_or_null("EscapeArchHeader")
+	var lib_res := ResourceLoader.load("res://chunks/chunk_library.tres") as ChunkLibrary
+	var loaded_no_hash := ChunkPairValidator.PairMatrix.load_json("res://configuration/chunk_pairs.json", lib_res, "")
+	_check(
+		arch_hdr != null and lib_res != null and loaded_no_hash != null and ChunkPairValidator.PairMatrix.has_all_library_entries(loaded_no_hash, lib_res),
+		"b3_11_escape_arch_landmarks_and_pairmatrix_apk_fallback_valid",
+		"arch=%s loaded=%s" % [str(arch_hdr != null), str(loaded_no_hash != null)]
 	)
 
 	lab.queue_free()

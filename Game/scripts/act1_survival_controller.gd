@@ -39,6 +39,8 @@ var _barricade_shape: CollisionShape3D = null
 var _barricade_mesh: MeshInstance3D = null
 var _barricade_material: StandardMaterial3D = null
 var _barricade_base_color: Color = Color(0.45, 0.32, 0.22)
+var _escape_arch_mat: StandardMaterial3D = null
+var _escape_arch_base_color: Color = Color(0.86, 0.62, 0.18)
 var _adults_despawn_cb: Callable = Callable()
 var _adults_respawn_cb: Callable = Callable()
 
@@ -112,11 +114,15 @@ func bind_hud(hud: Node) -> void:
 func bind_barricade(
 	barricade: StaticBody3D,
 	shape: CollisionShape3D,
-	mesh: MeshInstance3D = null
+	mesh: MeshInstance3D = null,
+	arch_mat: StandardMaterial3D = null
 ) -> void:
 	_barricade = barricade
 	_barricade_shape = shape
 	_barricade_mesh = mesh
+	_escape_arch_mat = arch_mat
+	if _escape_arch_mat != null:
+		_escape_arch_base_color = _escape_arch_mat.albedo_color
 	if _barricade_mesh != null:
 		var mat := _barricade_mesh.material_override as StandardMaterial3D
 		if mat == null:
@@ -582,22 +588,22 @@ func _set_barricade_solid(solid: bool) -> void:
 		_barricade_shape.disabled = not solid
 	if _barricade != null and is_instance_valid(_barricade):
 		_barricade.collision_layer = 1 if solid else 0
+		_barricade.visible = solid
 
 
 func _set_barricade_visual_ready(ready: bool) -> void:
-	if _barricade_material == null:
-		return
-	if ready:
-		_barricade_material.albedo_color = Color(0.88, 0.24, 0.16)
-	else:
-		_barricade_material.albedo_color = _barricade_base_color
+	if _barricade_material != null:
+		_barricade_material.albedo_color = Color(0.88, 0.24, 0.16) if ready else _barricade_base_color
+	if _escape_arch_mat != null:
+		_escape_arch_mat.albedo_color = Color(0.18, 0.92, 0.52) if ready else _escape_arch_base_color
 
 
 func _pulse_barricade_visual() -> void:
-	if _barricade_material == null:
-		return
 	var wave := 0.5 + 0.5 * sin(_barricade_open_visual_elapsed_s * 6.0)
-	_barricade_material.albedo_color = Color(lerpf(0.70, 0.98, wave), lerpf(0.16, 0.34, wave), 0.14)
+	if _barricade_material != null:
+		_barricade_material.albedo_color = Color(lerpf(0.70, 0.98, wave), lerpf(0.16, 0.34, wave), 0.14)
+	if _escape_arch_mat != null:
+		_escape_arch_mat.albedo_color = Color(lerpf(0.12, 0.32, wave), lerpf(0.78, 1.0, wave), lerpf(0.42, 0.62, wave))
 
 
 func _get_tuning() -> Node:

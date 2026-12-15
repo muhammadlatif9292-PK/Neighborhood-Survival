@@ -6,6 +6,7 @@ extends CanvasLayer
 const PASSIVE_IGNORE_OWNER: StringName = &"act1_survival_hud_passive"
 const SHOVE_IGNORE_OWNER: StringName = &"act1_survival_hud_shove"
 const MIN_SHOVE_DP: float = 54.0
+const BREACH_BEACON_POS := Vector3(24.0, 0.0, -88.0)
 
 signal shove_pressed()
 
@@ -43,7 +44,12 @@ func _ready() -> void:
 	_resolve_safe_layout()
 	_layout_elements()
 	_sync_ignore_rects()
-	call_deferred("_sync_ignore_rects")
+	call_deferred("_deferred_layout_and_sync")
+
+
+func _deferred_layout_and_sync() -> void:
+	_layout_elements()
+	_sync_ignore_rects()
 
 
 func _exit_tree() -> void:
@@ -62,7 +68,7 @@ func bind(controller: Node, touch_input: Node = null, safe_layout: Node = null) 
 	_connect_controller()
 	_layout_elements()
 	_sync_ignore_rects()
-	call_deferred("_sync_ignore_rects")
+	call_deferred("_deferred_layout_and_sync")
 
 
 func set_mode(mode: int) -> void:
@@ -133,12 +139,64 @@ func is_shove_visible() -> bool:
 	return _shove_btn != null and _shove_btn.visible
 
 
+func get_hp_panel_rect() -> Rect2:
+	if _hp_panel == null:
+		return Rect2()
+	return Rect2(_hp_panel.position, _hp_panel.size)
+
+
+func get_escape_banner_rect() -> Rect2:
+	if _escape_banner == null:
+		return Rect2()
+	return Rect2(_escape_banner.position, _escape_banner.size)
+
+
+static func format_breach_cue(cam_fwd: Vector3, cam_right: Vector3, from_pos: Vector3, target_pos: Vector3) -> String:
+	var to_breach := Vector3(target_pos.x - from_pos.x, 0.0, target_pos.z - from_pos.z)
+	var dist_m := int(round(to_breach.length()))
+	if to_breach.length_squared() <= 0.01:
+		return "ESCAPE!  ^  ENTER BREACH"
+	var dir := to_breach.normalized()
+	var fwd := Vector3(cam_fwd.x, 0.0, cam_fwd.z)
+	fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.FORWARD
+	var right := Vector3(cam_right.x, 0.0, cam_right.z)
+	right = right.normalized() if right.length_squared() > 0.0001 else Vector3.RIGHT
+	var f_dot := fwd.dot(dir)
+	var r_dot := right.dot(dir)
+	if f_dot >= 0.78:
+		return "ESCAPE!  ^  NORTH EXIT AHEAD (%dm)" % dist_m
+	if f_dot <= -0.60:
+		return "ESCAPE!  v  TURN AROUND - EXIT (%dm)" % dist_m
+	if r_dot < 0.0:
+		return "ESCAPE!  <-  EXIT LEFT (%dm)" % dist_m
+	return "ESCAPE!  ->  EXIT RIGHT (%dm)" % dist_m
+
+
 func _process(delta: float) -> void:
 	var low_hp := _hp <= 30.0
 	if _pulse_flash_alpha > 0.0 or _wounded or low_hp:
 		_pulse_flash_alpha = maxf(0.0, _pulse_flash_alpha - delta * 0.9)
 		_wounded_phase_s += delta * 4.2
 		_update_pulse_visual()
+	if _escape_banner != null and _escape_banner.visible and _escape_label != null:
+		_update_escape_compass_label()
+
+
+func _update_escape_compass_label() -> void:
+	if _escape_label == null:
+		return
+	var next_txt := "ESCAPE!  ^  NORTH EXIT AHEAD"
+	if is_inside_tree() and get_viewport() != null:
+		var cam := get_viewport().get_camera_3d()
+		var ref_pos := Vector3(9.0, 0.0, -80.0)
+		if _controller != null and is_instance_valid(_controller):
+			var p_val: Variant = _controller.get("_player")
+			if p_val is Node3D and is_instance_valid(p_val):
+				ref_pos = (p_val as Node3D).global_position
+		if cam != null:
+			next_txt = format_breach_cue(-cam.global_transform.basis.z, cam.global_transform.basis.x, ref_pos, BREACH_BEACON_POS)
+	if _escape_label.text != next_txt:
+		_escape_label.text = next_txt
 
 
 func _build_ui() -> void:
@@ -296,14 +354,33 @@ func _layout_elements() -> void:
 	if _root == null:
 		return
 	var safe := _safe_rect()
-	if _hp_panel != null:
-		_hp_panel.position = Vector2(safe.position.x + 8.0, safe.position.y + 8.0)
-		_hp_panel.size = Vector2(_hp_bar_width_px + 20.0, 48.0)
+	var dbg_bounds := _find_debug_overlay_bounds(safe)
+	var grid_rect: Rect2 = dbg_bounds["grid"]
+	var tel_rect: Rect2 = dbg_bounds["tel"]
+	var gap := 12.0
+	var center_lo := grid_rect.end.x + gap
+	var center_hi := tel_rect.position.x - gap
+	var center_gap := center_hi - center_lo
 
-	if _escape_banner != null:
-		var banner_w := minf(340.0, safe.size.x * 0.5)
-		_escape_banner.size = Vector2(banner_w, 42.0)
-		_escape_banner.position = Vector2(safe.position.x + (safe.size.x - banner_w) * 0.5, safe.position.y + 12.0)
+	var hp_w := maxf(_hp_panel.size.x, _hp_bar_width_px + 20.0) if _hp_panel != null else 220.0
+	var hp_h := maxf(_hp_panel.size.y, 78.0) if _hp_panel != null else 78.0
+	var banner_w := clampf(safe.size.x * 0.32, 340.0, 440.0)
+	var banner_h := maxf(_escape_banner.size.y, 70.0) if _escape_banner != null else 70.0
+
+	if center_gap >= banner_w:
+		if _hp_panel != null:
+			_hp_panel.size = Vector2(hp_w, hp_h)
+			_hp_panel.position = Vector2(center_lo + (center_gap - hp_w) * 0.5, safe.position.y + 8.0)
+		if _escape_banner != null:
+			_escape_banner.size = Vector2(banner_w, banner_h)
+			_escape_banner.position = Vector2(center_lo + (center_gap - banner_w) * 0.5, safe.position.y + hp_h + 18.0)
+	else:
+		if _hp_panel != null:
+			_hp_panel.size = Vector2(hp_w, hp_h)
+			_hp_panel.position = Vector2(safe.end.x - hp_w - 4.0, tel_rect.end.y + 10.0)
+		if _escape_banner != null:
+			_escape_banner.size = Vector2(banner_w, banner_h)
+			_escape_banner.position = Vector2(safe.position.x + 8.0, grid_rect.end.y + 10.0)
 
 	if _shove_btn != null:
 		var btn_px := maxf(96.0, _dp_to_px(MIN_SHOVE_DP))
@@ -311,6 +388,26 @@ func _layout_elements() -> void:
 		_shove_btn.custom_minimum_size = Vector2(btn_w, btn_px)
 		_shove_btn.size = Vector2(btn_w, btn_px)
 		_shove_btn.position = Vector2(safe.end.x - btn_w - 16.0, safe.end.y - btn_px - 20.0)
+
+
+func _find_debug_overlay_bounds(safe: Rect2) -> Dictionary:
+	var fallback_grid := Rect2(safe.position, Vector2(544.0, 224.0))
+	var fallback_tel := Rect2(Vector2(safe.end.x - 560.0, safe.position.y), Vector2(560.0, 256.0))
+	if not is_inside_tree():
+		return {"grid": fallback_grid, "tel": fallback_tel}
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop == null or loop.root == null:
+		return {"grid": fallback_grid, "tel": fallback_tel}
+	for candidate in loop.root.find_children("DebugOverlay", "", true, false):
+		var sr := candidate.get_node_or_null("SafeRoot") as Control
+		var g := candidate.get_node_or_null("SafeRoot/ButtonGrid") as Control
+		var t := candidate.get_node_or_null("SafeRoot/TelemetryPanel") as Control
+		if sr != null and g != null and t != null:
+			return {
+				"grid": Rect2(sr.position + g.position, Vector2(maxf(g.size.x, 544.0), maxf(g.size.y, 224.0))),
+				"tel": Rect2(sr.position + t.position, Vector2(maxf(t.size.x, 560.0), maxf(t.size.y, 256.0))),
+			}
+	return {"grid": fallback_grid, "tel": fallback_tel}
 
 
 func _sync_ignore_rects() -> void:
