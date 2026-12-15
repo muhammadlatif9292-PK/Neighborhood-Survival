@@ -1,0 +1,352 @@
+name: Build Android PRIVATE_DEV APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Optional git ref (branch, tag, or commit SHA) to build"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.3-stable"
+  GODOT_TEMPLATE_DIR: "4.3.stable"
+  ANDROID_SDK_ROOT: "/home/runner/android-sdk"
+  CMDLINE_TOOLS_URL: "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+  EXPECTED_PACKAGE: "com.neighborhood.survival.privatedev"
+
+jobs:
+  build_android_private_dev:
+    name: Build & Verify PRIVATE_DEV (arm64-v8a)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup OpenJDK 17 (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Cache Android SDK
+        id: cache-android-sdk
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ env.ANDROID_SDK_ROOT }}
+          key: android-sdk-34-bt34.0.0-ndk23.2.8568313-cmake3.10.2.4988404-v1
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${ANDROID_SDK_ROOT}/cmdline-tools"
+          if [ ! -x "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            TMP_TOOLS="$(mktemp -d)"
+            curl -fsSL "${CMDLINE_TOOLS_URL}" -o "${TMP_TOOLS}/cmdline-tools.zip"
+            unzip -q "${TMP_TOOLS}/cmdline-tools.zip" -d "${TMP_TOOLS}"
+            rm -rf "${ANDROID_SDK_ROOT}/cmdline-tools/latest"
+            mv "${TMP_TOOLS}/cmdline-tools" "${ANDROID_SDK_ROOT}/cmdline-tools/latest"
+            rm -rf "${TMP_TOOLS}"
+          fi
+          SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" --licenses >/dev/null || true
+          "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;23.2.8568313" \
+            "cmake;3.10.2.4988404"
+          echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "${ANDROID_SDK_ROOT}/platform-tools" >> "${GITHUB_PATH}"
+          echo "${ANDROID_SDK_ROOT}/build-tools/34.0.0" >> "${GITHUB_PATH}"
+
+      - name: Cache Godot 4.3-stable binary and export templates
+        id: cache-godot
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/4.3.stable
+          key: godot-4.3-stable-linux-x86_64-templates-v1
+
+      - name: Download & verify Godot 4.3-stable + export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_BIN="${HOME}/.local/bin/godot"
+          TEMPLATES_DIR="${HOME}/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
+          mkdir -p "${HOME}/.local/bin" "${TEMPLATES_DIR}"
+
+          if [ ! -x "${GODOT_BIN}" ] || [ ! -f "${TEMPLATES_DIR}/android_debug.apk" ]; then
+            BASE_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+            BIN_ZIP="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+            TPL_TPZ="Godot_v${GODOT_VERSION}_export_templates.tpz"
+            TMP_GD="$(mktemp -d)"
+            trap 'rm -rf "${TMP_GD}"' EXIT
+
+            curl -fsSL "${BASE_URL}/SHA512-SUMS.txt" -o "${TMP_GD}/SHA512-SUMS.txt"
+            curl -fsSL "${BASE_URL}/${BIN_ZIP}" -o "${TMP_GD}/${BIN_ZIP}"
+            curl -fsSL "${BASE_URL}/${TPL_TPZ}" -o "${TMP_GD}/${TPL_TPZ}"
+
+            (
+              cd "${TMP_GD}"
+              grep -E "  (${BIN_ZIP}|${TPL_TPZ})$" SHA512-SUMS.txt > SHA512-CHECK.txt
+              test "$(wc -l < SHA512-CHECK.txt)" -eq 2
+              sha512sum -c SHA512-CHECK.txt
+            )
+
+            unzip -oq "${TMP_GD}/${BIN_ZIP}" -d "${TMP_GD}/bin"
+            mv "${TMP_GD}/bin/Godot_v${GODOT_VERSION}_linux.x86_64" "${GODOT_BIN}"
+            chmod +x "${GODOT_BIN}"
+
+            unzip -oq "${TMP_GD}/${TPL_TPZ}" -d "${TMP_GD}/tpl"
+            cp -R "${TMP_GD}/tpl/templates/." "${TEMPLATES_DIR}/"
+          fi
+
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+          "${GODOT_BIN}" --version
+
+      - name: Generate throwaway debug keystore & configure Godot editor settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="${RUNNER_TEMP}/ns_private_dev_debug.keystore"
+          rm -f "${KEYSTORE_PATH}"
+          keytool -genkeypair \
+            -keystore "${KEYSTORE_PATH}" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Neighborhood Survival,C=US"
+
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=${KEYSTORE_PATH}" >> "${GITHUB_ENV}"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "${GITHUB_ENV}"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "${GITHUB_ENV}"
+
+          mkdir -p "${HOME}/.config/godot"
+          printf '%s\n' \
+            '[gd_resource type="EditorSettings" format=3]' \
+            '' \
+            '[resource]' \
+            "export/android/android_sdk_path = \"${ANDROID_SDK_ROOT}\"" \
+            "export/android/java_sdk_path = \"${JAVA_HOME}\"" \
+            "export/android/debug_keystore = \"${KEYSTORE_PATH}\"" \
+            'export/android/debug_keystore_user = "androiddebugkey"' \
+            'export/android/debug_keystore_pass = "android"' \
+            > "${HOME}/.config/godot/editor_settings-4.3.tres"
+
+      - name: Run repository, asset & decoupling guards
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Guard 1: Ensure Docs/ is never tracked by git"
+          TRACKED_DOCS="$(git ls-files Docs/)"
+          if [ -n "${TRACKED_DOCS}" ]; then
+            echo "::error::Docs/ contains tracked files: ${TRACKED_DOCS}"
+            exit 1
+          fi
+
+          echo "Guard 2: Ensure Game/data and Game/docs do not exist"
+          if [ -e "Game/data" ] || [ -e "Game/docs" ]; then
+            echo "::error::Forbidden directory Game/data or Game/docs exists"
+            exit 1
+          fi
+
+          echo "Guard 3: Ensure Game/ contains no raw binary media assets"
+          BAD_ASSETS="$(find Game -path 'Game/.godot' -prune -o -type f \( \
+            -iname '*.fbx' -o -iname '*.glb' -o -iname '*.gltf' -o -iname '*.obj' -o \
+            -iname '*.png' -o -iname '*.jpg' -o -iname '*.wav' -o -iname '*.ogg' -o -iname '*.mp3' \
+          \) -print)"
+          if [ -n "${BAD_ASSETS}" ]; then
+            echo "::error::Forbidden raw assets found in Game/: ${BAD_ASSETS}"
+            exit 1
+          fi
+
+          echo "Guard 4: Ensure Game/scripts/player.gd has zero forbidden coupled identifiers"
+          PLAYER_FILE="Game/scripts/player.gd"
+          test -f "${PLAYER_FILE}"
+          python3 -c '
+          import pathlib, re, sys
+          txt = pathlib.Path("Game/scripts/player.gd").read_text(encoding="utf-8")
+          sanitized = re.sub(r"\bVaultPlan\b", "", txt)
+          sanitized = re.sub(r"\bCOMBAT\b", "", sanitized).lower()
+          forbidden = [
+              "touchinput", "camerarig", "camera3d", "springarm",
+              "shapecast", "raycast", "vaultsensor", "vaultcandidate", "vaultobstacle",
+              "chunk", "rundirector", "fight", "hazard",
+              "weapon", "ammo", "hitbox", "hurtbox",
+              "damage", "enemy", "zombie", "inventory", "combat",
+          ]
+          hits = [t for t in forbidden if t in sanitized]
+          if hits:
+              print(f"::error::Forbidden token(s) found in Game/scripts/player.gd: {hits}")
+              sys.exit(1)
+          '
+
+          echo "Guard 5: Ensure chunks, chunk_lab, fight_test_arena, combat_foundation_test, and combat_loop_test have zero shadow_enabled lights"
+          if grep -RqiE 'shadow_enabled\s*=\s*true' Game/chunks/*.tscn Game/scenes/chunk_lab.tscn Game/scenes/fight_test_arena.tscn Game/scenes/combat_foundation_test.tscn Game/scenes/combat_loop_test.tscn; then
+            echo "::error::shadow_enabled=true found in chunk scenes, chunk_lab.tscn, fight_test_arena.tscn, combat_foundation_test.tscn, or combat_loop_test.tscn"
+            exit 1
+          fi
+          echo "All repository and decoupling guards passed."
+
+      - name: Import project & run headless Godot 4.3 tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci_logs
+
+          echo "=== Godot Headless Import ==="
+          godot --headless --path Game --import 2>&1 | tee ci_logs/import.log
+
+          echo "=== Tuning Schema Test ==="
+          godot --headless --path Game -s res://tests/tuning_schema_test.gd 2>&1 | tee ci_logs/tuning_schema_test.log
+
+          echo "=== Headless Controller Suite ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/headless_test.gd 2>&1 | tee ci_logs/headless_test.log
+
+          echo "=== Chunk Run Suite (S1) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_chunk_run.gd 2>&1 | tee ci_logs/test_chunk_run.log
+
+          echo "=== Vault Sensor Suite (S2) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_vault_sensor.gd 2>&1 | tee ci_logs/test_vault_sensor.log
+
+          echo "=== Player Vault Suite (S3) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_player_vault.gd 2>&1 | tee ci_logs/test_player_vault.log
+
+          echo "=== Fight Gate Suite (S4) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_fight_gate.gd 2>&1 | tee ci_logs/test_fight_gate.log
+
+          echo "=== Chunk Lab Smoke Boot ==="
+          godot --headless --path Game res://scenes/chunk_lab.tscn --quit 2>&1 | tee ci_logs/chunk_lab_boot.log
+
+          echo "=== Safety & Prayer Suite (S5-S6) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_safety_and_prayer.gd 2>&1 | tee ci_logs/test_safety_and_prayer.log
+
+          echo "=== Combat Foundation Suite (S7) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_combat_foundation.gd 2>&1 | tee ci_logs/test_combat_foundation.log
+
+          echo "=== Fight Arena Smoke Boot ==="
+          godot --headless --path Game res://scenes/fight_test_arena.tscn --quit 2>&1 | tee ci_logs/fight_arena_boot.log
+
+          echo "=== Combat Foundation Smoke Boot ==="
+          godot --headless --path Game res://scenes/combat_foundation_test.tscn --quit 2>&1 | tee ci_logs/combat_foundation_boot.log
+
+          echo "=== Combat Loop Suite (S8) ==="
+          godot --headless --fixed-fps 60 --path Game -s res://tests/test_combat_loop.gd 2>&1 | tee ci_logs/test_combat_loop.log
+
+          echo "=== Combat Loop Smoke Boot ==="
+          godot --headless --path Game res://scenes/combat_loop_test.tscn --quit 2>&1 | tee ci_logs/combat_loop_boot.log
+
+      - name: Stamp build_info.json & export PRIVATE_DEV debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA7="${GITHUB_SHA::7}"
+          BUILD_DATE="$(date -u +%Y-%m-%d)"
+          VERSION_CODE="${GITHUB_RUN_NUMBER:-1}"
+          APK_OUT="Builds/ns_private_dev_${SHA7}.apk"
+
+          SHA7="${SHA7}" BUILD_DATE="${BUILD_DATE}" python3 -c "import json, os; payload={'profile':'PRIVATE_DEV','sha7':os.environ['SHA7'],'run_id':os.environ['GITHUB_RUN_ID'],'build_date':os.environ['BUILD_DATE']}; open('Game/configuration/build_info.json','w',encoding='utf-8').write(json.dumps(payload,indent=2)+'\n')"
+
+          sed -i "s|^version/code=.*|version/code=${VERSION_CODE}|" Game/export_presets.cfg
+
+          mkdir -p Builds
+          godot --headless --path Game --export-debug "PRIVATE_DEV" "../${APK_OUT}" 2>&1 | tee ci_logs/export.log
+
+          test -f "${APK_OUT}"
+          echo "APK_PATH=${APK_OUT}" >> "${GITHUB_ENV}"
+
+      - name: Verify APK manifest, ABI, signature, size & publish summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT2="${ANDROID_SDK_ROOT}/build-tools/34.0.0/aapt2"
+          APKSIGNER="${ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner"
+
+          BADGING="$("${AAPT2}" dump badging "${APK_PATH}")"
+          echo "${BADGING}" | tee ci_logs/aapt2_badging.log
+
+          echo "Checking package name == ${EXPECTED_PACKAGE}"
+          echo "${BADGING}" | grep -Fq "package: name='${EXPECTED_PACKAGE}'"
+
+          echo "Checking native-code is arm64-v8a only"
+          NATIVE_LINE="$(echo "${BADGING}" | grep '^native-code:' || true)"
+          if [ "${NATIVE_LINE}" != "native-code: 'arm64-v8a'" ]; then
+            echo "::error::Expected native-code: 'arm64-v8a' only, got: ${NATIVE_LINE}"
+            exit 1
+          fi
+
+          echo "Checking zero unexpected sensitive uses-permission entries"
+          PERMS="$(echo "${BADGING}" | grep '^uses-permission:' || true)"
+          echo "Manifest permissions:\n${PERMS:-<none>}"
+          FORBIDDEN_PERMS='INTERNET|CAMERA|RECORD_AUDIO|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|READ_CONTACTS|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|POST_NOTIFICATIONS'
+          if echo "${PERMS}" | grep -Eq "${FORBIDDEN_PERMS}"; then
+            echo "::error::Unexpected sensitive Android permission present in PRIVATE_DEV APK: ${PERMS}"
+            exit 1
+          fi
+
+          echo "Verifying debug APK signature with apksigner"
+          "${APKSIGNER}" verify --verbose "${APK_PATH}" 2>&1 | tee ci_logs/apksigner.log
+
+          echo "Checking required configuration JSON files are packed in APK"
+          unzip -l "${APK_PATH}" | tee ci_logs/apk_contents.log
+          grep -Fq "configuration/tuning.json" ci_logs/apk_contents.log
+          grep -Fq "configuration/prayer_schedule.json" ci_logs/apk_contents.log
+          grep -Fq "configuration/build_info.json" ci_logs/apk_contents.log
+
+          SIZE_BYTES="$(stat -c%s "${APK_PATH}")"
+          SIZE_MB="$(awk -v b="${SIZE_BYTES}" 'BEGIN { printf "%.2f", b / 1048576 }')"
+          SHA256_VAL="$(sha256sum "${APK_PATH}" | awk '{print $1}')"
+
+          WARN_LIMIT=$((150 * 1024 * 1024))
+          FAIL_LIMIT=$((300 * 1024 * 1024))
+          if [ "${SIZE_BYTES}" -gt "${FAIL_LIMIT}" ]; then
+            echo "::error::APK size ${SIZE_MB} MB exceeds 300 MB hard limit"
+            exit 1
+          elif [ "${SIZE_BYTES}" -gt "${WARN_LIMIT}" ]; then
+            echo "::warning::APK size ${SIZE_MB} MB exceeds 150 MB warning threshold"
+          fi
+
+          {
+            echo "## PRIVATE_DEV Android APK Build Summary"
+            echo ""
+            echo "| Metric | Value |"
+            echo "|---|---|"
+            echo "| Profile | \`PRIVATE_DEV\` |"
+            echo "| Package | \`${EXPECTED_PACKAGE}\` |"
+            echo "| ABI | \`arm64-v8a\` |"
+            echo "| APK File | \`${APK_PATH}\` |"
+            echo "| Size | ${SIZE_MB} MB (${SIZE_BYTES} bytes) |"
+            echo "| SHA-256 | \`${SHA256_VAL}\` |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload APK and CI test logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ns-private-dev-${{ github.sha }}
+          path: |
+            Builds/ns_private_dev_*.apk
+            ci_logs/*.log
+          retention-days: 3
+          if-no-files-found: warn

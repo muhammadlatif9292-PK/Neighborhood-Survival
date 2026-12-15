@@ -1,4 +1,5 @@
 import React from 'react';
+import { Play } from 'lucide-react';
 
 interface DawnStreetVisualProps {
   completionPct: number;
@@ -6,6 +7,7 @@ interface DawnStreetVisualProps {
   totalSystems: number;
   openQuestionsCount: number;
   gameTitle: string;
+  onPlayAct1: () => void;
   onOpenStory: () => void;
   onOpenSystems: () => void;
 }
@@ -16,6 +18,7 @@ export const DawnStreetVisual: React.FC<DawnStreetVisualProps> = ({
   totalSystems,
   openQuestionsCount,
   gameTitle,
+  onPlayAct1,
   onOpenStory,
   onOpenSystems,
 }) => {
@@ -113,8 +116,16 @@ export const DawnStreetVisual: React.FC<DawnStreetVisualProps> = ({
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
+              onClick={onPlayAct1}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              Play Act 1 3D Preview
+            </button>
+            <button
+              type="button"
               onClick={onOpenStory}
-              className="px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+              className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-medium border border-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
             >
               Decide Story ({openQuestionsCount} Left)
             </button>

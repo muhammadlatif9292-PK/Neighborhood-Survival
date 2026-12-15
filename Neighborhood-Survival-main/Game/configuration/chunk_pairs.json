@@ -1,0 +1,304 @@
+{
+  "chunks": {
+    "chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_08": {
+      "issues": [],
+      "ok": true
+    }
+  },
+  "library_hash": "a296d98655e59e40bc3ad5dc20591977a84cd60d201c24e74e92539ab9b47da2",
+  "pairs": {
+    "chunk_01->chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_01->chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_01->chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_01->chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_01->chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_01->chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_01->chunk_07": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_01->chunk_08": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02->chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02->chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02->chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02->chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02->chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02->chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02->chunk_07": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_02->chunk_08": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03->chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03->chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03->chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03->chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03->chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03->chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03->chunk_07": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_03->chunk_08": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04->chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04->chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04->chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04->chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04->chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04->chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04->chunk_07": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_04->chunk_08": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05->chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05->chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05->chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05->chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05->chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05->chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05->chunk_07": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_05->chunk_08": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06->chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06->chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06->chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06->chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06->chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06->chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06->chunk_07": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_06->chunk_08": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07->chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07->chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07->chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07->chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07->chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07->chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07->chunk_07": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_07->chunk_08": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_08->chunk_01": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_08->chunk_02": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_08->chunk_03": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_08->chunk_04": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_08->chunk_05": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_08->chunk_06": {
+      "issues": [],
+      "ok": true
+    },
+    "chunk_08->chunk_07": {
+      "issues": [
+        {
+          "code": 12,
+          "detail": "hazard_tail_into_hazard_head_forbidden",
+          "limit": 0,
+          "measured": 1,
+          "severity": "ERROR"
+        }
+      ],
+      "ok": false
+    },
+    "chunk_08->chunk_08": {
+      "issues": [],
+      "ok": true
+    }
+  },
+  "schema_version": 1
+}

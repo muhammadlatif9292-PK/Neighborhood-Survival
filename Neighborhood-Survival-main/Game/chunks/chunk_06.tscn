@@ -1,0 +1,105 @@
+[gd_scene load_steps=10 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.32, 0.34, 0.37, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.45, 0.48, 0.52, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hazard"]
+albedo_color = Color(0.74, 0.33, 0.3, 1)
+roughness = 0.8
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(16, 1, 56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(16, 1, 56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
+size = Vector3(1, 3.5, 56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+size = Vector3(1, 3.5, 56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_blocker"]
+size = Vector3(3, 2, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_blocker"]
+size = Vector3(3, 2, 0.8)
+
+[node name="Chunk06" type="Node3D"]
+
+[node name="EntrySocket" type="Marker3D" parent="."]
+
+[node name="ExitSocket" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -56)
+
+[node name="Geometry" type="StaticBody3D" parent="."]
+
+[node name="FloorCol" type="CollisionShape3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -28)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -28)
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("BoxMesh_floor")
+
+[node name="WallLeftCol" type="CollisionShape3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 1.75, -28)
+shape = SubResource("BoxShape3D_wall")
+
+[node name="WallLeftMesh" type="MeshInstance3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 1.75, -28)
+material_override = SubResource("StandardMaterial3D_wall")
+mesh = SubResource("BoxMesh_wall")
+
+[node name="WallRightCol" type="CollisionShape3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 1.75, -28)
+shape = SubResource("BoxShape3D_wall")
+
+[node name="WallRightMesh" type="MeshInstance3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 1.75, -28)
+material_override = SubResource("StandardMaterial3D_wall")
+mesh = SubResource("BoxMesh_wall")
+
+[node name="Hazards" type="Node3D" parent="."]
+
+[node name="Hazard_h01" type="StaticBody3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1, -14)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hazards/Hazard_h01"]
+shape = SubResource("BoxShape3D_blocker")
+
+[node name="PropVisual" type="Node3D" parent="Hazards/Hazard_h01"]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Hazards/Hazard_h01/PropVisual"]
+material_override = SubResource("StandardMaterial3D_hazard")
+mesh = SubResource("BoxMesh_blocker")
+
+[node name="Hazard_h02" type="StaticBody3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 1, -28)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hazards/Hazard_h02"]
+shape = SubResource("BoxShape3D_blocker")
+
+[node name="PropVisual" type="Node3D" parent="Hazards/Hazard_h02"]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Hazards/Hazard_h02/PropVisual"]
+material_override = SubResource("StandardMaterial3D_hazard")
+mesh = SubResource("BoxMesh_blocker")
+
+[node name="Hazard_h03" type="StaticBody3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1, -42)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hazards/Hazard_h03"]
+shape = SubResource("BoxShape3D_blocker")
+
+[node name="PropVisual" type="Node3D" parent="Hazards/Hazard_h03"]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Hazards/Hazard_h03/PropVisual"]
+material_override = SubResource("StandardMaterial3D_hazard")
+mesh = SubResource("BoxMesh_blocker")

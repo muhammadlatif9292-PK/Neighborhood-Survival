@@ -21,6 +21,7 @@ import {
   StoryBeatStatus,
   SystemStatus,
 } from './types/game';
+import { Act1PreviewView } from './components/Act1PreviewView';
 import { AssetsView } from './components/AssetsView';
 import { ExportModal } from './components/ExportModal';
 import { OverviewView } from './components/OverviewView';
@@ -65,6 +66,14 @@ export function App() {
   const [state, setState] = useState<GameStudioState>(loadInitialState);
   const [activeNav, setActiveNav] = useState<NavSection>('overview');
   const [showExport, setShowExport] = useState(false);
+  const [initialLaunch] = useState<{ open: boolean; autostart: boolean }>(() => {
+    if (typeof window === 'undefined') return { open: false, autostart: false };
+    const params = new URLSearchParams(window.location.search);
+    const autostart = params.get('autostart') === '1';
+    const open = autostart || params.get('play') === 'act1';
+    return { open, autostart };
+  });
+  const [showAct1Preview, setShowAct1Preview] = useState(initialLaunch.open);
 
   useEffect(() => {
     try {
@@ -183,6 +192,15 @@ export function App() {
     }
   };
 
+  if (showAct1Preview) {
+    return (
+      <Act1PreviewView
+        autostart={initialLaunch.autostart}
+        onExitToStudio={() => setShowAct1Preview(false)}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
       {/* Strict 3-Zone Top Navigation Bar */}
@@ -282,6 +300,7 @@ export function App() {
             priorities={state.priorities}
             onTogglePriority={handleTogglePriority}
             onNavigate={setActiveNav}
+            onPlayAct1={() => setShowAct1Preview(true)}
           />
         )}
 

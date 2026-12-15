@@ -1,0 +1,35 @@
+# Local RE documentation (strictly untracked)
+Docs/
+
+# Private prototype & quarantine raw assets
+Asset_Library/01_PRIVATE_PROTOTYPE/*
+!Asset_Library/01_PRIVATE_PROTOTYPE/.gitkeep
+Asset_Library/02_QUARANTINE_RAW/*
+!Asset_Library/02_QUARANTINE_RAW/.gitkeep
+
+# Build outputs & CI logs
+Builds/*
+!Builds/.gitkeep
+ci_logs/
+
+# Godot 4.3 local cache, Android build templates & generated runtime metadata
+Game/.godot/
+Game/android/
+Game/configuration/build_info.json
+
+# Keep export presets tracked for deterministic CI builds
+!Game/export_presets.cfg
+
+# Compiled packages & signing material
+*.apk
+*.aab
+*.pck
+*.keystore
+*.jks
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+*.log
