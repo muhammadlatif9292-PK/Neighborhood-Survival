@@ -11,12 +11,15 @@ const BUTTON_SPECS: Array[Dictionary] = [
 	{"label": "RETREAT", "action": &"retreat"},
 ]
 
+const IGNORE_RECT_OWNER: StringName = &"combat_debug_panel"
 const MIN_BUTTON_PX: float = 96.0
 const BUTTON_GAP_PX: float = 12.0
 
 var _buttons: Dictionary = {}
 var _row: HBoxContainer = null
 var _safe_area: SafeAreaLayout = null
+var _touch_input: TouchInput = null
+var _last_btn_px: float = MIN_BUTTON_PX
 
 
 func _ready() -> void:
@@ -25,11 +28,18 @@ func _ready() -> void:
 	_build_buttons()
 	_apply_safe_layout()
 	visible = should_be_visible()
+	call_deferred("_sync_ignore_rects")
+
+
+func _exit_tree() -> void:
+	unbind_touch_input()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and _row != null:
 		_apply_safe_layout()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED:
+		_sync_ignore_rects()
 
 
 static func should_be_visible() -> bool:
@@ -63,6 +73,47 @@ func trigger_action_for_test(action: StringName) -> bool:
 	return false
 
 
+func bind_touch_input(p_touch_input: TouchInput) -> void:
+	if _touch_input != null and is_instance_valid(_touch_input) and _touch_input != p_touch_input:
+		_touch_input.unregister_ignore_rects(IGNORE_RECT_OWNER)
+	_touch_input = p_touch_input
+	_sync_ignore_rects()
+	call_deferred("_sync_ignore_rects")
+
+
+func unbind_touch_input() -> void:
+	if _touch_input != null and is_instance_valid(_touch_input):
+		_touch_input.unregister_ignore_rects(IGNORE_RECT_OWNER)
+	_touch_input = null
+
+
+func get_ignore_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if not visible or _row == null or not is_instance_valid(_row):
+		return rects
+	var row_pos: Vector2 = _row.global_position if is_inside_tree() else _row.position
+	for i in range(BUTTON_SPECS.size()):
+		var act: StringName = BUTTON_SPECS[i]["action"]
+		var btn: Button = get_button(act)
+		if btn == null or not btn.visible:
+			continue
+		var r: Rect2 = btn.get_global_rect()
+		if r.size.x < _last_btn_px or r.size.y < _last_btn_px:
+			var fallback_pos := row_pos + Vector2(float(i) * (_last_btn_px + BUTTON_GAP_PX), 0.0)
+			r = Rect2(fallback_pos, Vector2(_last_btn_px, _last_btn_px))
+		rects.append(r)
+	return rects
+
+
+func _sync_ignore_rects() -> void:
+	if _touch_input == null or not is_instance_valid(_touch_input):
+		return
+	if not visible:
+		_touch_input.unregister_ignore_rects(IGNORE_RECT_OWNER)
+		return
+	_touch_input.register_ignore_rects(IGNORE_RECT_OWNER, get_ignore_rects())
+
+
 func _build_buttons() -> void:
 	if _row != null and is_instance_valid(_row):
 		return
@@ -92,6 +143,7 @@ func _apply_safe_layout() -> void:
 		return
 	var safe: Rect2 = _get_safe_rect_or_fallback()
 	var btn_px: float = maxf(MIN_BUTTON_PX, _safe_dp_to_px(48.0))
+	_last_btn_px = btn_px
 	var count: int = BUTTON_SPECS.size()
 	var total_w: float = btn_px * float(count) + BUTTON_GAP_PX * float(maxi(0, count - 1))
 	var pad: float = maxf(12.0, _safe_dp_to_px(8.0))
@@ -101,6 +153,8 @@ func _apply_safe_layout() -> void:
 	var x_pos: float = maxf(safe.position.x + pad, safe.position.x + safe.size.x - total_w - pad)
 	var y_pos: float = maxf(safe.position.y + pad, safe.position.y + safe.size.y - btn_px - pad)
 	_row.position = Vector2(x_pos, y_pos)
+	_sync_ignore_rects()
+	call_deferred("_sync_ignore_rects")
 
 
 func _on_button_pressed(action: StringName) -> void:

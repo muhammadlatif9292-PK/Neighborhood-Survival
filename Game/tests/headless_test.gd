@@ -6,6 +6,7 @@ const TouchInputScript := preload("res://scripts/touch_input.gd")
 const RouterScript := preload("res://scripts/gameplay_router.gd")
 const ConstraintScript := preload("res://resources/movement_constraint.gd")
 const BuildInfoScript := preload("res://scripts/build_info.gd")
+const CombatDebugPanelScript := preload("res://scripts/combat/combat_debug_panel.gd")
 const MainScene := preload("res://scenes/main.tscn")
 
 var _passed: int = 0
@@ -547,6 +548,249 @@ func _run_tests() -> void:
 		bool(build_info.call("should_show_watermark")) and wm_label != null and wm_label.visible and not wm_label.text.is_empty(),
 		"50_build_info_watermark_visible_on_private_dev"
 	)
+
+	# 9B. Batch 005A-2 Mode-switch touch clearing & Batch 005A-3 Multi-owner HUD ignore-rect registry
+	router.set_physics_process(true)
+	router.call("set_mode", PlayerScript.GameplayMode.EXPLORATION)
+	touch_input.call("unregister_ignore_rects", &"default")
+	touch_input.call("clear_all_touches")
+
+	var ms_cleared: Array[int] = [0]
+	var ms_looks: Array[Vector2] = []
+	var ms_swipes: Array[Vector2i] = []
+	var ms_actions: Array[int] = []
+	var on_ms_cleared := func() -> void:
+		ms_cleared[0] += 1
+	var on_ms_look := func(delta: Vector2) -> void:
+		ms_looks.append(delta)
+	var on_ms_swipe := func(d: Vector2i) -> void:
+		ms_swipes.append(d)
+	var on_ms_action := func(a: int) -> void:
+		ms_actions.append(a)
+
+	touch_input.connect("touches_cleared", on_ms_cleared)
+	touch_input.connect("camera_look", on_ms_look)
+	touch_input.connect("swipe", on_ms_swipe)
+	touch_input.connect("action_intent", on_ms_action)
+
+	# Test 66: EXPLORATION -> ESCAPE clears active left+right touches & blocks stale drags/releases
+	var t_m1 := _next_ms(300)
+	touch_input.call("inject_event", _make_touch(0, left_origin, true), t_m1)
+	touch_input.call("inject_event", _make_drag(0, left_origin + Vector2(0.0, -90.0), Vector2(0.0, -90.0)), t_m1 + 10)
+	touch_input.call("inject_event", _make_touch(1, right_origin, true), t_m1 + 15)
+	touch_input.call("inject_event", _make_drag(1, right_origin + Vector2(24.0, -16.0), Vector2(24.0, -16.0)), t_m1 + 25)
+	var pre_m1_move: bool = (touch_input.call("get_move_intent") as Vector2).length() > 0.5
+	var pre_m1_look: bool = ms_looks.size() >= 1
+
+	ms_cleared[0] = 0
+	ms_looks.clear()
+	ms_swipes.clear()
+	ms_actions.clear()
+	router.call("set_mode", PlayerScript.GameplayMode.ESCAPE)
+	var post_m1_zero: bool = (touch_input.call("get_move_intent") as Vector2).is_equal_approx(Vector2.ZERO)
+	# Inject stale drags/releases for pre-switch indices 0 and 1
+	touch_input.call("inject_event", _make_drag(0, left_origin + Vector2(95.0, -90.0), Vector2(95.0, 0.0)), t_m1 + 45)
+	touch_input.call("inject_event", _make_touch(0, left_origin + Vector2(95.0, -90.0), false), t_m1 + 55)
+	touch_input.call("inject_event", _make_drag(1, right_origin + Vector2(24.0, -130.0), Vector2(0.0, -114.0)), t_m1 + 60)
+	touch_input.call("inject_event", _make_touch(1, right_origin + Vector2(24.0, -130.0), false), t_m1 + 70)
+	_check(
+		pre_m1_move and pre_m1_look and ms_cleared[0] == 1 and post_m1_zero
+		and (touch_input.call("get_move_intent") as Vector2).is_equal_approx(Vector2.ZERO)
+		and ms_looks.is_empty() and ms_swipes.is_empty() and ms_actions.is_empty(),
+		"66_mode_switch_exploration_to_escape_clears_active_touches_and_blocks_stale_drags",
+		"cleared=%d looks=%d swipes=%d actions=%d intent=%s" % [ms_cleared[0], ms_looks.size(), ms_swipes.size(), ms_actions.size(), str(touch_input.call("get_move_intent"))]
+	)
+
+	# Test 67: ESCAPE -> EXPLORATION clears in-flight swipe & left stick, restores Free look cleanly
+	var t_m2 := _next_ms(300)
+	touch_input.call("inject_event", _make_touch(0, left_origin, true), t_m2)
+	touch_input.call("inject_event", _make_drag(0, left_origin + Vector2(90.0, 0.0), Vector2(90.0, 0.0)), t_m2 + 10)
+	touch_input.call("inject_event", _make_touch(1, right_origin, true), t_m2 + 15)
+	touch_input.call("inject_event", _make_drag(1, right_origin + Vector2(0.0, -20.0), Vector2(0.0, -20.0)), t_m2 + 25)
+	var pre_m2_move: bool = (touch_input.call("get_move_intent") as Vector2).x > 0.5
+
+	ms_cleared[0] = 0
+	ms_looks.clear()
+	ms_swipes.clear()
+	ms_actions.clear()
+	router.call("set_mode", PlayerScript.GameplayMode.EXPLORATION)
+	touch_input.call("inject_event", _make_drag(1, right_origin + Vector2(0.0, -130.0), Vector2(0.0, -110.0)), t_m2 + 45)
+	touch_input.call("inject_event", _make_touch(1, right_origin + Vector2(0.0, -130.0), false), t_m2 + 55)
+	touch_input.call("inject_event", _make_drag(0, left_origin + Vector2(120.0, 0.0), Vector2(30.0, 0.0)), t_m2 + 60)
+	touch_input.call("inject_event", _make_touch(0, left_origin + Vector2(120.0, 0.0), false), t_m2 + 70)
+	_check(
+		pre_m2_move and ms_cleared[0] == 1
+		and (touch_input.call("get_move_intent") as Vector2).is_equal_approx(Vector2.ZERO)
+		and ms_looks.is_empty() and ms_swipes.is_empty() and ms_actions.is_empty()
+		and bool(touch_input.get("look_channel_enabled")) and not bool(touch_input.get("escape_swipes_enabled")),
+		"67_mode_switch_escape_to_exploration_clears_inflight_swipe_and_restores_look",
+		"cleared=%d looks=%d swipes=%d actions=%d" % [ms_cleared[0], ms_looks.size(), ms_swipes.size(), ms_actions.size()]
+	)
+
+	# Test 68: No-op set_mode(same_mode) preserves active left thumb without spurious clear
+	var t_noop := _next_ms(300)
+	touch_input.call("inject_event", _make_touch(0, left_origin, true), t_noop)
+	touch_input.call("inject_event", _make_drag(0, left_origin + Vector2(0.0, -90.0), Vector2(0.0, -90.0)), t_noop + 10)
+	ms_cleared[0] = 0
+	router.call("set_mode", PlayerScript.GameplayMode.EXPLORATION)
+	var noop_ok: bool = ms_cleared[0] == 0 and (touch_input.call("get_move_intent") as Vector2).y < -0.5
+	touch_input.call("inject_event", _make_touch(0, left_origin + Vector2(0.0, -90.0), false), t_noop + 30)
+	_check(noop_ok, "68_mode_switch_same_mode_noop_preserves_active_touch", "cleared=%d" % ms_cleared[0])
+
+	# Test 69: Post-switch fresh inputs retain Free Mode look (0 swipes) and Escape Mode 4-way swipes (0 look)
+	ms_looks.clear()
+	ms_swipes.clear()
+	var t_post_free := _next_ms(300)
+	touch_input.call("inject_event", _make_touch(1, right_origin, true), t_post_free)
+	touch_input.call("inject_event", _make_drag(1, right_origin + Vector2(40.0, -24.0), Vector2(40.0, -24.0)), t_post_free + 30)
+	touch_input.call("inject_event", _make_touch(1, right_origin + Vector2(40.0, -24.0), false), t_post_free + 50)
+	var post_free_ok: bool = ms_looks.size() >= 1 and ms_swipes.is_empty()
+
+	router.call("set_mode", PlayerScript.GameplayMode.ESCAPE)
+	ms_looks.clear()
+	ms_swipes.clear()
+	_inject_swipe(touch_input, right_origin, -PI * 0.5, 96.0, 60, 1)
+	_inject_swipe(touch_input, right_origin, PI * 0.5, 96.0, 60, 1)
+	_inject_swipe(touch_input, right_origin, PI, 96.0, 60, 1)
+	_inject_swipe(touch_input, right_origin, 0.0, 96.0, 60, 1)
+	var post_esc_ok: bool = ms_looks.is_empty() and ms_swipes.size() == 4
+	router.call("set_mode", PlayerScript.GameplayMode.EXPLORATION)
+	_check(post_free_ok and post_esc_ok, "69_post_mode_switch_controls_preserve_free_look_and_escape_swipes", "free=%s esc=%s swipes=%d" % [str(post_free_ok), str(post_esc_ok), ms_swipes.size()])
+
+	# Test 70: Keyed multi-owner HUD ignore-rectangle registry independent register/update/unregister
+	var reg_a1: Array[Rect2] = [Rect2(Vector2(20.0, 500.0), Vector2(60.0, 60.0))]
+	var reg_a2: Array[Rect2] = [Rect2(Vector2(20.0, 500.0), Vector2(60.0, 60.0)), Rect2(Vector2(100.0, 500.0), Vector2(60.0, 60.0))]
+	var reg_b1: Array[Rect2] = [Rect2(Vector2(1400.0, 500.0), Vector2(80.0, 80.0))]
+	touch_input.call("register_ignore_rects", &"test_hud_a", reg_a1)
+	touch_input.call("register_ignore_rects", &"test_hud_b", reg_b1)
+	var reg_both_ok: bool = (
+		bool(touch_input.call("has_ignore_rect_owner", &"debug_overlay"))
+		and (touch_input.call("get_ignore_rects_for_owner", &"test_hud_a") as Array).size() == 1
+		and (touch_input.call("get_ignore_rects_for_owner", &"test_hud_b") as Array).size() == 1
+	)
+	touch_input.call("register_ignore_rects", &"test_hud_a", reg_a2)
+	var upd_a_ok: bool = (
+		(touch_input.call("get_ignore_rects_for_owner", &"test_hud_a") as Array).size() == 2
+		and (touch_input.call("get_ignore_rects_for_owner", &"test_hud_b") as Array).size() == 1
+		and bool(touch_input.call("has_ignore_rect_owner", &"debug_overlay"))
+	)
+	touch_input.call("unregister_ignore_rects", &"test_hud_a")
+	var unreg_a_ok: bool = (
+		not bool(touch_input.call("has_ignore_rect_owner", &"test_hud_a"))
+		and (touch_input.call("get_ignore_rects_for_owner", &"test_hud_b") as Array).size() == 1
+		and bool(touch_input.call("has_ignore_rect_owner", &"debug_overlay"))
+	)
+	# Legacy default-owner API must not erase unrelated named owners (test_hud_b still registered here)
+	var merged_before_legacy_70: int = (touch_input.call("get_all_ignore_rects") as Array).size()
+	var legacy_rect := Rect2(Vector2(700.0, 500.0), Vector2(50.0, 50.0))
+	var legacy_rects: Array[Rect2] = [legacy_rect]
+	touch_input.call("set_ignore_rects", legacy_rects)
+	var legacy_reg_ok: bool = (
+		bool(touch_input.call("has_ignore_rect_owner", &"default"))
+		and bool(touch_input.call("has_ignore_rect_owner", &"test_hud_b"))
+		and bool(touch_input.call("has_ignore_rect_owner", &"debug_overlay"))
+		and (touch_input.call("get_all_ignore_rects") as Array).has(legacy_rect)
+		and (touch_input.call("get_all_ignore_rects") as Array).size() == merged_before_legacy_70 + 1
+	)
+	var overlay_rect_count_70: int = (touch_input.call("get_ignore_rects_for_owner", &"debug_overlay") as Array).size()
+	touch_input.call("clear_ignore_rects")
+	var merged_after_clear_70: Array = touch_input.call("get_all_ignore_rects")
+	var legacy_clear_ok: bool = (
+		not bool(touch_input.call("has_ignore_rect_owner", &"default"))
+		and bool(touch_input.call("has_ignore_rect_owner", &"test_hud_b"))
+		and bool(touch_input.call("has_ignore_rect_owner", &"debug_overlay"))
+		and (touch_input.call("get_ignore_rects_for_owner", &"test_hud_b") as Array).size() == 1
+		and (touch_input.call("get_ignore_rects_for_owner", &"debug_overlay") as Array).size() == overlay_rect_count_70
+		and not merged_after_clear_70.has(legacy_rect)
+		and merged_after_clear_70.size() == merged_before_legacy_70
+	)
+	touch_input.call("unregister_ignore_rects", &"test_hud_b")
+	_check(
+		reg_both_ok and upd_a_ok and unreg_a_ok and legacy_reg_ok and legacy_clear_ok,
+		"70_multi_owner_registry_independent_register_update_unregister",
+		"both=%s upd=%s unreg=%s legacy_reg=%s legacy_clear=%s" % [str(reg_both_ok), str(upd_a_ok), str(unreg_a_ok), str(legacy_reg_ok), str(legacy_clear_ok)]
+	)
+
+	# Test 71: DebugOverlay + CombatDebugPanel coexist without erasing each other
+	var combat_layer := CanvasLayer.new()
+	combat_layer.name = "TestCombatHudLayer"
+	var combat_panel: Control = CombatDebugPanelScript.new()
+	combat_panel.name = "TestCombatDebugPanel"
+	combat_layer.add_child(combat_panel)
+	main_node.add_child(combat_layer)
+	await _pump_process(2)
+	combat_panel.call("bind_touch_input", touch_input)
+	await _pump_process(2)
+	overlay.call("_sync_ignore_rects")
+	var ov_count_71: int = (touch_input.call("get_ignore_rects_for_owner", &"debug_overlay") as Array).size()
+	var cp_count_71: int = (touch_input.call("get_ignore_rects_for_owner", &"combat_debug_panel") as Array).size()
+	_check(
+		ov_count_71 >= 9 and cp_count_71 == 5,
+		"71_debug_overlay_and_combat_panel_coexist_without_erasing_each_other",
+		"overlay=%d combat_panel=%d" % [ov_count_71, cp_count_71]
+	)
+
+	# Test 72: CombatDebugPanel visibility & resize refresh registration cleanly
+	combat_panel.visible = false
+	await _pump_process(1)
+	var hidden_ok: bool = (
+		not bool(touch_input.call("has_ignore_rect_owner", &"combat_debug_panel"))
+		and bool(touch_input.call("has_ignore_rect_owner", &"debug_overlay"))
+	)
+	combat_panel.visible = true
+	combat_panel.notification(Control.NOTIFICATION_RESIZED)
+	await _pump_process(2)
+	var shown_ok: bool = (touch_input.call("get_ignore_rects_for_owner", &"combat_debug_panel") as Array).size() == 5
+	_check(hidden_ok and shown_ok, "72_combat_panel_layout_and_visibility_refresh_registered_rects", "hidden=%s shown=%s" % [str(hidden_ok), str(shown_ok)])
+
+	# Test 73: Contextual HUD button rects block movement & camera touch stealing without disturbing other HUDs
+	var ctx_left_pt := Vector2(half_x * 0.45, vp_size.y * 0.52)
+	var ctx_right_pt := Vector2(half_x * 1.45, vp_size.y * 0.52)
+	var ctx_rects: Array[Rect2] = [
+		Rect2(ctx_left_pt - Vector2(48.0, 48.0), Vector2(96.0, 96.0)),
+		Rect2(ctx_right_pt - Vector2(48.0, 48.0), Vector2(96.0, 96.0)),
+	]
+	touch_input.call("register_ignore_rects", &"context_interact_hud", ctx_rects)
+	ms_looks.clear()
+	var t_ctx := _next_ms(300)
+	touch_input.call("inject_event", _make_touch(0, ctx_left_pt, true), t_ctx)
+	touch_input.call("inject_event", _make_drag(0, ctx_left_pt + Vector2(90.0, 0.0), Vector2(90.0, 0.0)), t_ctx + 20)
+	var ctx_blocks_move: bool = (touch_input.call("get_move_intent") as Vector2).is_equal_approx(Vector2.ZERO)
+	touch_input.call("inject_event", _make_touch(0, ctx_left_pt + Vector2(90.0, 0.0), false), t_ctx + 30)
+
+	touch_input.call("inject_event", _make_touch(1, ctx_right_pt, true), t_ctx + 40)
+	touch_input.call("inject_event", _make_drag(1, ctx_right_pt + Vector2(40.0, -20.0), Vector2(40.0, -20.0)), t_ctx + 60)
+	var ctx_blocks_look: bool = ms_looks.is_empty()
+	touch_input.call("inject_event", _make_touch(1, ctx_right_pt + Vector2(40.0, -20.0), false), t_ctx + 70)
+
+	touch_input.call("unregister_ignore_rects", &"context_interact_hud")
+	var t_after_ctx := _next_ms(300)
+	touch_input.call("inject_event", _make_touch(1, ctx_right_pt, true), t_after_ctx)
+	touch_input.call("inject_event", _make_drag(1, ctx_right_pt + Vector2(40.0, -20.0), Vector2(40.0, -20.0)), t_after_ctx + 20)
+	touch_input.call("inject_event", _make_touch(1, ctx_right_pt + Vector2(40.0, -20.0), false), t_after_ctx + 30)
+	var look_restored_after_unreg: bool = ms_looks.size() >= 1
+	_check(
+		ctx_blocks_move and ctx_blocks_look and look_restored_after_unreg
+		and bool(touch_input.call("has_ignore_rect_owner", &"debug_overlay"))
+		and bool(touch_input.call("has_ignore_rect_owner", &"combat_debug_panel")),
+		"73_contextual_hud_rects_block_movement_and_camera_stealing"
+	)
+
+	# Test 74: CombatDebugPanel _exit_tree unregisters cleanly while preserving DebugOverlay
+	main_node.remove_child(combat_layer)
+	combat_layer.free()
+	await _pump_process(1)
+	_check(
+		not bool(touch_input.call("has_ignore_rect_owner", &"combat_debug_panel"))
+		and bool(touch_input.call("has_ignore_rect_owner", &"debug_overlay")),
+		"74_combat_panel_exit_tree_unregisters_while_preserving_debug_overlay"
+	)
+
+	touch_input.disconnect("touches_cleared", on_ms_cleared)
+	touch_input.disconnect("camera_look", on_ms_look)
+	touch_input.disconnect("swipe", on_ms_swipe)
+	touch_input.disconnect("action_intent", on_ms_action)
+	touch_input.call("clear_all_touches")
 
 	# 10. Perf session + SwipeTest 50-swipe harness + RELOAD autoload survival
 	perf.call("start_session")

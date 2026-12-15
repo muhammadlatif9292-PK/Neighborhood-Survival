@@ -45,11 +45,12 @@
 - **S8**: Kids in three tiers: 3 feature kids with specific roles and tones, 6 to 10 named kids with one light trait, everyone else neutral. Every kid is cured and helps by the end. None is a villain and none is humiliated.
 - **S9**: Three small "wrong morning" clues (for example a stopped clock) are planted so that the dream ending is fair.
 
+- **S10 (`CONFIRMED` — `DEC-019`)**: Hero is **Hamad**, an 18-year-old student and curious/creative AI enthusiast who looks slightly older (beard and moustache), gym-trained (~75–80 kg, ~170 cm), and a carpenter's son comfortable around carpentry and mechanical tools. Kids address him using familiar respectful kinship terms (**"Mashra"**, **"Bayi"**, **"Bayya"**, **"Qari"**) so voice lines fit naturally across hero swaps (`V7`). *(Why he lives in an American-style town remains lightly framed / `OPEN` if further backstory is added later.)*
+- **S12 (`CONFIRMED` — `DEC-020`)**: Dual-severity infection — adults become severe, dangerous hostile infected, while neighbor children (5–12) are **mildly infected** (humorous, quirky, Pashto-voiced with English subtitles, never killed/harmed, cured with antidotes found in missions). **World & AI Rule:** Severe infected adults **ignore mildly infected children** and pursue Hamad only.
+
 ### OPEN (Needs Owner Decision)
-- **S10**: Hero's name, age, background, and why he lives in an American-style town; kinship term kids call him (so one recording fits every hero).
 - **S11**: What really caused the outbreak and the cordon.
-- **S12**: Why the kids are infected but gentle.
-- **S13**: The exact last scene.
+- **S13**: The exact last scene (dream-waking details).
 - **S14**: World architecture choice: Option 1 (American-style mid-rise brick streets + suburban houses, per Owner direction to Claude) vs. Option 2 (European-inspired brick and stone with rural influences, per ChatGPT plan). Claude suggestion: brick-and-stone mid-rise downtown + suburban houses. **Remains OPEN for Owner confirmation.**
 
 ---
@@ -59,8 +60,12 @@
 ### CONFIRMED
 - **G1**: Shooting with a mobile feel, martial arts and athletic movement that interacts with the environment, survival with real scarcity.
 - **G2**: Escape run: endless-run style, varied so it never feels the same, harder the longer he runs. Ends by death or switching to fight once he has ammo/weapon. Missions need free play; a run yields only some resources. Separate endless-run mode in the app. Wide, action-heavy moves, not low-level Temple Run style.
-- **G3**: Controls: relative drag on the left half of the screen to steer, swipes on the right half for actions, and a Fight button when unlocked.
+- **G3 (`CONFIRMED` — Mode-Specific Controls, `DEC-015` & `DEC-021`)**: Controls are **mode-specific**, not a universal swipe scheme:
+  - **Free Mode / Exploration:** Left-half relative drag moves Hamad; right-half drag directs camera orientation (`YawMode.MANUAL`). Directional Escape Run swipes are **disabled** in Free Mode.
+  - **Escape Run Mode:** Left-half relative drag steers laterally inside the run corridor; right-half 4-way directional swipes trigger Vault/Jump, Slide, Dodge Left, and Dodge Right (`YawMode.FIXED` + look-ahead); camera look is disabled; Fight button appears when unlocked.
+  - **Combat / Indoor Horror:** Preserve manual camera orientation plus dedicated mode-appropriate contextual/combat controls (`>= 48 dp` safe-area HUD buttons registered via multi-owner ignore-rectangle registry). Genuine mode switches atomically clear active touch state.
 - **G4**: Free play includes houses, a clinic, shops, and weapon shops.
+- **G4B (`APPROVED CONCEPT` — Early Prologue & Weapon Progression, `DEC-022`)**: Approved early sequence: Fajr intact bedroom -> foggy ruined street -> hand-to-hand survival -> taking damage + Escape prompt -> Escape Run -> bandage discovery & recovery -> helping the first mildly infected child -> finding an old, rust-stiffened/seized revolver + limited ammunition -> revolver jams -> humorous machine oil exchange with the child -> short, fictional, simplified maintenance interaction -> defending the immediate area -> finding and equipping a **hollow steel pipe** for close combat once rounds are exhausted.
 
 ### APPROVED DEFAULTS (v0.2 Section 17)
 - **G5**: One shared third-person controller for exploration, combat, the escape run, and indoor horror.
@@ -73,7 +78,7 @@
 - **G12**: Impact stack: hit-stop, directional hit reactions, damage states (swapped meshes, no runtime dismemberment), blood decals, limited ragdoll, layered audio, haptics.
 
 ### OPEN
-- **G13**: Weapon list, enemy roster, ammo numbers, and economy (Claude suggestion: everything looted, no currency, no real-money purchases).
+- **G13**: Exact revolver ammunition count (3 rounds is a `[TEST]` prototype candidate only, NOT locked), damage/balance values, empty-revolver equip behavior, hollow steel pipe mechanics/weight/durability/condition/impact/animations/discovery timing, broader weapon list, enemy roster, and economy (Claude suggestion: everything looted, no currency, no real-money purchases).
 
 ---
 

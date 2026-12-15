@@ -14,6 +14,9 @@ var look_channel_enabled: bool = true
 var escape_swipes_enabled: bool = false
 var _swipe_override: bool = false
 
+const _DEFAULT_IGNORE_OWNER: StringName = &"default"
+
+var _ignore_rect_owners: Dictionary = {}
 var _ignore_rects: Array[Rect2] = []
 var _ignored_touch_ids: Dictionary = {}
 
@@ -78,12 +81,62 @@ func clear_all_touches() -> void:
 	touches_cleared.emit()
 
 
+func register_ignore_rects(owner_id: StringName, rects: Array[Rect2]) -> void:
+	var key: StringName = owner_id if not String(owner_id).strip_edges().is_empty() else _DEFAULT_IGNORE_OWNER
+	var clean: Array[Rect2] = []
+	for r in rects:
+		if r.size.x > 0.0 and r.size.y > 0.0:
+			clean.append(r)
+	if clean.is_empty():
+		_ignore_rect_owners.erase(key)
+	else:
+		_ignore_rect_owners[key] = clean
+	_rebuild_ignore_rects()
+
+
+func unregister_ignore_rects(owner_id: StringName) -> void:
+	var key: StringName = owner_id if not String(owner_id).strip_edges().is_empty() else _DEFAULT_IGNORE_OWNER
+	if _ignore_rect_owners.has(key):
+		_ignore_rect_owners.erase(key)
+		_rebuild_ignore_rects()
+
+
+func has_ignore_rect_owner(owner_id: StringName) -> bool:
+	return _ignore_rect_owners.has(owner_id)
+
+
+func get_ignore_rects_for_owner(owner_id: StringName) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _ignore_rect_owners.has(owner_id):
+		var raw: Variant = _ignore_rect_owners[owner_id]
+		if raw is Array:
+			for item in raw:
+				if item is Rect2:
+					out.append(item)
+	return out
+
+
+func get_all_ignore_rects() -> Array[Rect2]:
+	return _ignore_rects.duplicate()
+
+
 func set_ignore_rects(rects: Array[Rect2]) -> void:
-	_ignore_rects = rects.duplicate()
+	register_ignore_rects(_DEFAULT_IGNORE_OWNER, rects)
 
 
 func clear_ignore_rects() -> void:
-	_ignore_rects.clear()
+	unregister_ignore_rects(_DEFAULT_IGNORE_OWNER)
+
+
+func _rebuild_ignore_rects() -> void:
+	var merged: Array[Rect2] = []
+	for owner_key in _ignore_rect_owners.keys():
+		var raw: Variant = _ignore_rect_owners[owner_key]
+		if raw is Array:
+			for item in raw:
+				if item is Rect2:
+					merged.append(item)
+	_ignore_rects = merged
 
 
 func inject_event(event: InputEvent, now_ms: int = -1) -> void:
