@@ -222,6 +222,10 @@ func _create_materials() -> void:
 	_m["car_a"] = _mat(Color(0.30, 0.10, 0.10), 0.55, 0.25)
 	_m["car_b"] = _mat(Color(0.14, 0.20, 0.27), 0.55, 0.25)
 	_m["van"] = _mat(Color(0.66, 0.64, 0.58), 0.6, 0.2)
+	var beacon_mat := StandardMaterial3D.new()
+	beacon_mat.albedo_color = Color(0.86, 0.62, 0.18)
+	beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_m["exit_beacon"] = beacon_mat
 	# Character palettes: skin, shirt, pants, shoes, hair, detail, eyes.
 	_m["skin"] = _mat(Color(0.55, 0.36, 0.26), 0.85)
 	_m["skin_inf"] = _mat(Color(0.36, 0.43, 0.37), 0.9)
@@ -809,6 +813,13 @@ func _build_avenue() -> void:
 	_escape_barricade = _box(_arena, "EscapeBarricade", Vector3(24.0, 3.3, -91.0), Vector3(16.0, 6.6, 6.0), _m["wood"], true) as StaticBody3D
 	_box(_arena, "EscapeBollardWest", Vector3(18.0, 0.55, -87.3), Vector3(3.8, 1.1, 1.2), _m["brick_dark"], true)
 	_box(_arena, "EscapeBollardEast", Vector3(30.0, 0.55, -87.3), Vector3(3.8, 1.1, 1.2), _m["brick_dark"], true)
+	# Overhead Escape Gateway frame and directional ground strips so the north breach reads from anywhere in the avenue.
+	_box(_arena, "EscapeArchLeft", Vector3(19.7, 2.2, -87.9), Vector3(0.45, 4.4, 0.45), _m["metal"], false)
+	_box(_arena, "EscapeArchRight", Vector3(28.3, 2.2, -87.9), Vector3(0.45, 4.4, 0.45), _m["metal"], false)
+	_box(_arena, "EscapeArchHeader", Vector3(24.0, 4.3, -87.9), Vector3(9.2, 0.55, 0.50), _m["exit_beacon"], false)
+	for gz_idx in range(3):
+		var gz := -84.3 - float(gz_idx) * 1.45
+		_box(_arena, "EscapeGuideStrip_%d" % gz_idx, Vector3(24.0, 0.015, gz), Vector3(1.6 - float(gz_idx) * 0.25, 0.014, 0.55), _m["exit_beacon"], false)
 	_box(_arena, "AvenueBoundaryWest", Vector3(-AVENUE_HALF_X - 0.5, FLANK_HEIGHT * 0.5, -81.0), Vector3(1.0, FLANK_HEIGHT, 26.0), _m["brick_dark"], true)
 	_box(_arena, "AvenueBoundaryEast", Vector3(AVENUE_HALF_X + 0.5, FLANK_HEIGHT * 0.5, -81.0), Vector3(1.0, FLANK_HEIGHT, 26.0), _m["brick_dark"], true)
 	# Wreckage lives in the parking bays; the 6 m carriageway stays clear.
@@ -978,7 +989,7 @@ func _setup_survival_loop() -> void:
 	if _escape_barricade != null and is_instance_valid(_escape_barricade):
 		var b_shape := _escape_barricade.get_node_or_null("CollisionShape3D") as CollisionShape3D
 		var b_mesh := _escape_barricade.get_node_or_null("Mesh") as MeshInstance3D
-		ctrl.call("bind_barricade", _escape_barricade, b_shape, b_mesh)
+		ctrl.call("bind_barricade", _escape_barricade, b_shape, b_mesh, _m.get("exit_beacon") as StandardMaterial3D)
 
 	_init_escape_chunk_manager()
 	if _chunk_manager != null and is_instance_valid(_chunk_manager):
@@ -1003,7 +1014,9 @@ func _init_escape_chunk_manager() -> void:
 		return
 	var loop := Engine.get_main_loop() as SceneTree
 	var tuning_node: Node = loop.root.get_node_or_null("Tuning") if (loop != null and loop.root != null) else null
-	var expected_hash: String = CHUNK_VALIDATOR_SCRIPT.compute_library_hash(lib, tuning_node)
+	var expected_hash := ""
+	if CHUNK_VALIDATOR_SCRIPT.PairMatrix.has_raw_library_files(lib):
+		expected_hash = CHUNK_VALIDATOR_SCRIPT.compute_library_hash(lib, tuning_node)
 	var pairs: ChunkPairValidator.PairMatrix = CHUNK_VALIDATOR_SCRIPT.PairMatrix.load_json(CHUNK_PAIRS_PATH, lib, expected_hash)
 	if pairs == null:
 		return

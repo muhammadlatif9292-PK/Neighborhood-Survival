@@ -39,8 +39,11 @@ func setup(director: RunDirector, pairs: ChunkPairValidator.PairMatrix, lib: Chu
 	if pairs.library_hash.strip_edges().is_empty():
 		return false
 
-	var expected_hash := ChunkPairValidator.compute_library_hash(lib, _get_tuning())
-	if pairs.library_hash != expected_hash:
+	if ChunkPairValidator.PairMatrix.has_raw_library_files(lib):
+		var expected_hash := ChunkPairValidator.compute_library_hash(lib, _get_tuning())
+		if pairs.library_hash != expected_hash:
+			return false
+	elif not ChunkPairValidator.PairMatrix.has_all_library_entries(pairs, lib):
 		return false
 
 	_director = director

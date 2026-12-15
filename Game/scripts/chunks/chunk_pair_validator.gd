@@ -248,16 +248,22 @@ class PairMatrix:
 			return null
 
 		var saved_hash := str(root_dict["library_hash"])
+		var raw_available := has_raw_library_files(lib)
 		var target_hash := expected_hash
-		if target_hash.is_empty() and lib != null:
+		if target_hash.is_empty() and lib != null and raw_available:
 			var tuning_node: Node = null
 			var loop := Engine.get_main_loop()
 			if loop is SceneTree:
 				tuning_node = (loop as SceneTree).root.get_node_or_null("Tuning")
 			target_hash = _compute_library_hash_internal(lib, tuning_node)
 
-		if not target_hash.is_empty() and saved_hash != target_hash:
-			return null
+		if raw_available:
+			if not target_hash.is_empty() and saved_hash != target_hash:
+				return null
+		else:
+			# Exported builds replace raw .tres/.tscn files with compiled .res/.scn + .remap stubs.
+			if saved_hash.strip_edges().is_empty():
+				return null
 
 		var matrix := PairMatrix.new()
 		matrix.library_hash = saved_hash
@@ -276,6 +282,9 @@ class PairMatrix:
 				var cval: Variant = chunks_dict[ck_var]
 				if cval is Dictionary:
 					matrix._chunk_reports[str(ck_var)] = PairReport.from_dict(cval as Dictionary)
+
+		if not raw_available and lib != null and not has_all_library_entries(matrix, lib):
+			return null
 
 		return matrix
 
@@ -362,6 +371,31 @@ class PairMatrix:
 			cfg["max_meshes"] = int(tuning_node.call("get_int", "chunks.max_meshes", cfg["max_meshes"]))
 			cfg["max_tris"] = int(tuning_node.call("get_int", "chunks.max_tris", cfg["max_tris"]))
 		return cfg
+
+	static func has_raw_library_files(lib: ChunkLibrary) -> bool:
+		if lib == null:
+			return false
+		if not lib.resource_path.strip_edges().is_empty() and not FileAccess.file_exists(lib.resource_path):
+			return false
+		for def in lib.get_sorted_chunks():
+			if def != null and not def.scene_path.strip_edges().is_empty():
+				if not FileAccess.file_exists(def.scene_path):
+					return false
+		return true
+
+	static func has_all_library_entries(matrix: PairMatrix, lib: ChunkLibrary) -> bool:
+		if matrix == null or lib == null:
+			return false
+		var sorted := lib.get_sorted_chunks()
+		if sorted.is_empty() or matrix._entries.is_empty():
+			return false
+		for def in sorted:
+			if def == null or String(def.chunk_id).is_empty():
+				return false
+			var cid := String(def.chunk_id)
+			if not matrix._entries.has("%s->%s" % [cid, cid]):
+				return false
+		return true
 
 	static func _compute_library_hash_internal(lib: ChunkLibrary, tuning_node: Node = null) -> String:
 		var lines := PackedStringArray()

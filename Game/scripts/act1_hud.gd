@@ -81,8 +81,8 @@ func _build_ui() -> void:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = -270.0
 	panel.offset_right = 270.0
-	panel.offset_top = -136.0
-	panel.offset_bottom = -62.0
+	panel.offset_top = -170.0
+	panel.offset_bottom = -94.0
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", _panel_style(0.72))
@@ -131,8 +131,8 @@ func _build_ui() -> void:
 	hint_panel.anchor_bottom = 1.0
 	hint_panel.offset_left = -380.0
 	hint_panel.offset_right = 380.0
-	hint_panel.offset_top = -54.0
-	hint_panel.offset_bottom = -10.0
+	hint_panel.offset_top = -86.0
+	hint_panel.offset_bottom = -42.0
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_panel.add_theme_stylebox_override("panel", _panel_style(0.58))
 	add_child(hint_panel)
