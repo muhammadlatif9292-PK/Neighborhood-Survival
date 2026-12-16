@@ -36,9 +36,12 @@ var _stagger_remaining_s: float = 0.0
 var _shove_remaining_s: float = 0.0
 var _shove_velocity: Vector3 = Vector3.ZERO
 var _last_clamped_push_m: float = 0.0
+var _contact_pause_remaining_s: float = 0.0
 
 const SHOVE_DURATION_S: float = 0.25
 const SHOVE_WALL_CLEARANCE_M: float = 0.30
+const MIN_CONTACT_SEPARATION_M: float = 1.08
+const CONTACT_RECOIL_PAUSE_S: float = 0.45
 
 
 func _ready() -> void:
@@ -191,10 +194,13 @@ func _physics_process(delta: float) -> void:
 		move_and_collide(_shove_velocity * step_dt)
 	if _stagger_remaining_s > 0.0:
 		_stagger_remaining_s = maxf(0.0, _stagger_remaining_s - delta)
+	if _contact_pause_remaining_s > 0.0:
+		_contact_pause_remaining_s = maxf(0.0, _contact_pause_remaining_s - delta)
 	var distance := get_distance_to_target()
 	var staggered := is_staggered()
-	var chasing := (not staggered) and distance > stopping_distance and distance <= aware_distance
-	if staggered:
+	var pausing := _contact_pause_remaining_s > 0.0
+	var chasing := (not staggered) and (not pausing) and distance > stopping_distance and distance <= aware_distance
+	if staggered or pausing:
 		velocity.x = move_toward(velocity.x, 0.0, 9.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 9.0 * delta)
 	elif chasing:
@@ -217,14 +223,34 @@ func _physics_process(delta: float) -> void:
 		_visual.set_threatening((not staggered) and distance <= 2.4)
 	if (not staggered) and distance <= contact_distance and _contact_cooldown <= 0.0:
 		_contact_cooldown = 2.0
+		_contact_pause_remaining_s = CONTACT_RECOIL_PAUSE_S
 		contact_made.emit(target)
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	else:
 		velocity.y = 0.0
 	move_and_slide()
+	_enforce_contact_separation()
 	if chasing:
 		_update_stuck(delta)
+
+
+func _enforce_contact_separation() -> void:
+	if is_staggered() or target == null or not is_instance_valid(target):
+		return
+	var away := global_position - target.global_position
+	away.y = 0.0
+	var dist := away.length()
+	if dist <= 0.0001 or dist >= MIN_CONTACT_SEPARATION_M:
+		return
+	var push_dir := away / dist
+	var push_vec := push_dir * (MIN_CONTACT_SEPARATION_M - dist)
+	move_and_collide(push_vec)
+	# Stop any remaining velocity carrying the infected into the player.
+	var inward := velocity.x * push_dir.x + velocity.z * push_dir.z
+	if inward < 0.0:
+		velocity.x -= push_dir.x * inward
+		velocity.z -= push_dir.z * inward
 
 
 func _steer(desired: Vector3, delta: float) -> Vector3:

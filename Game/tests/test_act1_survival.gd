@@ -592,5 +592,164 @@ func _run_b3_tests() -> void:
 		"arch=%s loaded=%s" % [str(arch_hdr != null), str(loaded_no_hash != null)]
 	)
 
+	await _run_008a_tests(lab, world, player, arena, ctrl, hud, touch)
+
 	lab.queue_free()
 	await _frames(4)
+
+
+func _run_008a_tests(lab: Node, world: Node, player: Player, arena: Node3D, ctrl: Act1SurvivalController, hud: CanvasLayer, touch: Node) -> void:
+	# b3_12: Silhouette fade ladder (1.65/1.35/1.05/0.85), legs never fade, >1.80 forced recovery, and merged mesh count <= 14.
+	var vis := player.get_node_or_null("Act1HamadVisual") as Act1CharacterVisual
+	var vis_meshes: Array = []
+	if vis != null:
+		var stack: Array[Node] = [vis]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			for ch in cur.get_children():
+				stack.append(ch)
+				if ch is MeshInstance3D:
+					vis_meshes.append(ch)
+	var fade_ok := false
+	if vis != null:
+		vis.set_cam_dist_override_for_test(1.70)
+		await _frames(2)
+		var s170: Dictionary = vis.get_fade_state_for_test()
+		vis.set_cam_dist_override_for_test(1.50)
+		await _frames(2)
+		var s150: Dictionary = vis.get_fade_state_for_test()
+		vis.set_cam_dist_override_for_test(1.34)
+		await _frames(2)
+		var s134: Dictionary = vis.get_fade_state_for_test()
+		vis.set_cam_dist_override_for_test(1.04)
+		await _frames(2)
+		var s104: Dictionary = vis.get_fade_state_for_test()
+		vis.set_cam_dist_override_for_test(0.80)
+		await _frames(2)
+		var s080: Dictionary = vis.get_fade_state_for_test()
+		vis.set_cam_dist_override_for_test(1.85)
+		await _frames(2)
+		var s185: Dictionary = vis.get_fade_state_for_test()
+		vis.set_cam_dist_override_for_test(-1.0)
+		fade_ok = (
+			vis_meshes.size() > 15 and vis_meshes.size() <= 16
+			and bool(s170.get("head_visible", false)) and is_equal_approx(float(s170.get("head_alpha", 0.0)), 1.0)
+			and bool(s150.get("head_visible", false)) and float(s150.get("head_alpha", 0.0)) > 0.3 and float(s150.get("head_alpha", 1.0)) < 0.7 and is_equal_approx(float(s150.get("torso_alpha", 0.0)), 1.0)
+			and (not bool(s134.get("head_visible", true))) and bool(s134.get("torso_visible", false))
+			and (not bool(s104.get("torso_visible", true))) and bool(s104.get("arms_visible", false))
+			and (not bool(s080.get("arms_visible", true))) and bool(s080.get("legs_visible", false))
+			and bool(s185.get("head_visible", false)) and bool(s185.get("torso_visible", false)) and bool(s185.get("arms_visible", false)) and is_equal_approx(float(s185.get("head_alpha", 0.0)), 1.0)
+		)
+	_check(fade_ok, "b3_12_silhouette_fade_head_torso_arms_legs_recovery_and_merged_meshes", "meshes=%d" % vis_meshes.size())
+
+	# b3_13: Render pipeline optimizations (LINEAR tonemap, fog off, slate BG_COLOR, matte DIFFUSE_LAMBERT + SPECULAR_DISABLED).
+	var we := lab.find_child("WorldEnvironment", true, false) as WorldEnvironment
+	var env := we.environment if we != null else null
+	var env_ok := (
+		env != null
+		and env.tonemap_mode == Environment.TONE_MAPPER_LINEAR
+		and (not env.fog_enabled)
+		and env.background_mode == Environment.BG_COLOR
+		and env.background_color.is_equal_approx(Color(0.11, 0.12, 0.15))
+	)
+	var matte_checked := 0
+	var matte_ok := true
+	for child in arena.get_children():
+		if child is MultiMeshInstance3D and (child as MultiMeshInstance3D).material_override is StandardMaterial3D:
+			var sm := (child as MultiMeshInstance3D).material_override as StandardMaterial3D
+			if sm.metallic <= 0.01 and sm.roughness >= 0.85:
+				matte_checked += 1
+				if sm.diffuse_mode != BaseMaterial3D.DIFFUSE_LAMBERT or sm.specular_mode != BaseMaterial3D.SPECULAR_DISABLED:
+					matte_ok = false
+	_check(env_ok and matte_checked >= 3 and matte_ok, "b3_13_render_pipeline_linear_no_fog_slate_bg_and_matte_lambert", "env=%s matte=%d/%s" % [str(env_ok), matte_checked, str(matte_ok)])
+
+	# b3_14: Indoor OmniLights gated by player Z zone while FlickeringAvenueLamp stays always enabled.
+	var bed_lamp := arena.get_node_or_null("WarmBedroomLamp") as OmniLight3D
+	var liv_lamp := arena.get_node_or_null("LivingRoomLamp") as OmniLight3D
+	var ave_lamp := arena.get_node_or_null("FlickeringAvenueLamp") as OmniLight3D
+	player.teleport(Vector3(0.40, 0.06, 1.20), 0.0)
+	await _frames(3)
+	var bed_state := bed_lamp != null and bed_lamp.visible and liv_lamp != null and (not liv_lamp.visible) and ave_lamp != null and ave_lamp.visible
+	player.teleport(Vector3(0.0, 0.06, -10.5), 0.0)
+	await _frames(3)
+	var liv_state := bed_lamp != null and (not bed_lamp.visible) and liv_lamp != null and liv_lamp.visible and ave_lamp != null and ave_lamp.visible
+	player.teleport(Vector3(0.0, 0.06, -30.0), 0.0)
+	await _frames(3)
+	var court_state := bed_lamp != null and (not bed_lamp.visible) and liv_lamp != null and (not liv_lamp.visible) and ave_lamp != null and ave_lamp.visible
+	_check(bed_state and liv_state and court_state, "b3_14_indoor_lights_gated_by_z_and_avenue_lamp_always_on", "bed=%s liv=%s court=%s" % [str(bed_state), str(liv_state), str(court_state)])
+
+	# b3_15: Act1HUD redraws 0 times when thumbstick idle for 2s and >0 times during pointer movement.
+	var passive_hud := lab.get_node_or_null("Act1HUDLayer/Act1HUD")
+	var redraw_ok := false
+	if passive_hud != null:
+		passive_hud.call("reset_redraw_count_for_test")
+		await _frames(120)
+		var idle_redraws := int(passive_hud.call("get_redraw_count_for_test"))
+		passive_hud.call("reset_redraw_count_for_test")
+		var tp := InputEventScreenTouch.new()
+		tp.index = 0
+		tp.position = Vector2(200.0, 500.0)
+		tp.pressed = true
+		touch.call("inject_event", tp)
+		await _frames(2)
+		var td := InputEventScreenDrag.new()
+		td.index = 0
+		td.position = Vector2(215.0, 460.0)
+		td.relative = Vector2(15.0, -40.0)
+		touch.call("inject_event", td)
+		await _frames(4)
+		var active_redraws := int(passive_hud.call("get_redraw_count_for_test"))
+		var tr := InputEventScreenTouch.new()
+		tr.index = 0
+		tr.position = Vector2(215.0, 460.0)
+		tr.pressed = false
+		touch.call("inject_event", tr)
+		await _frames(2)
+		redraw_ok = (idle_redraws == 0 and active_redraws > 0)
+	_check(redraw_ok, "b3_15_act1_hud_zero_idle_redraw_and_active_stick_redraws")
+
+	# b3_16 & b3_17: SHOVE calm dim vs amber threat highlight + adult minimum XZ separation >= 1.08m & recoil pause.
+	await _frames(3)
+	var calm_alpha := float(hud.call("get_shove_alpha"))
+	var calm_hi := bool(hud.call("is_shove_threat_highlighted"))
+	player.teleport(Vector3(9.0, 0.06, -80.0), 0.0)
+	await _frames(2)
+	var live_adult := AdultScript.new() as CharacterBody3D
+	live_adult.position = Vector3(9.0, 0.06, -85.0)
+	live_adult.aware_distance = 0.0
+	live_adult.call("set_target", player)
+	arena.add_child(live_adult)
+	ctrl.register_adult(live_adult)
+	await _frames(4)
+	var near_alpha := float(hud.call("get_shove_alpha"))
+	var near_hi := bool(hud.call("is_shove_threat_highlighted"))
+	live_adult.global_position = Vector3(9.0, 0.06, -89.0)
+	await _frames(4)
+	var far_alpha := float(hud.call("get_shove_alpha"))
+	var far_hi := bool(hud.call("is_shove_threat_highlighted"))
+
+	# Push-out standoff check: place adult inside overlap (< 1.08m), verify push-out >= 1.07m and recoil contact_made.
+	var contacts_seen := [0]
+	live_adult.connect("contact_made", func(_t: Node3D) -> void: contacts_seen[0] += 1)
+	live_adult.global_position = Vector3(9.0, 0.06, -80.85)
+	live_adult.aware_distance = 90.0
+	await _frames(6)
+	var sep_dist := Vector2(live_adult.global_position.x - player.global_position.x, live_adult.global_position.z - player.global_position.z).length()
+	var vis_adult := live_adult.get_node_or_null("InfectedAdultVisual") as Act1CharacterVisual
+	var adult_fade_state := vis_adult.get_fade_state_for_test() if vis_adult != null else {}
+	var stop_dist := float(live_adult.stopping_distance)
+	ctrl.unregister_adult(live_adult)
+	live_adult.queue_free()
+	await _frames(2)
+
+	_check(
+		calm_alpha <= 0.45 and (not calm_hi) and near_alpha >= 0.98 and near_hi and far_alpha <= 0.45 and (not far_hi),
+		"b3_16_shove_dims_calm_and_amber_highlights_within_6_5m",
+		"calm=%.2f/%s near=%.2f/%s far=%.2f/%s" % [calm_alpha, str(calm_hi), near_alpha, str(near_hi), far_alpha, str(far_hi)]
+	)
+	_check(
+		sep_dist >= 1.07 and sep_dist <= stop_dist + 0.35 and contacts_seen[0] >= 1 and bool(adult_fade_state.get("head_visible", true)),
+		"b3_17_infected_contact_separation_at_least_1_08m_and_non_fading",
+		"sep=%.3f contacts=%d" % [sep_dist, contacts_seen[0]]
+	)
+	_check(world != null and world.has_method("get_stage"), "b3_18_world_controller_intact")

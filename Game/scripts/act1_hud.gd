@@ -9,6 +9,9 @@ var _alert_label: Label = null
 var _hint_label: Label = null
 var _alert_elapsed: float = 0.0
 var _alert_active: bool = false
+var _last_stick_active: bool = false
+var _last_stick_current: Vector2 = Vector2.ZERO
+var _redraw_count: int = 0
 
 
 func _ready() -> void:
@@ -39,6 +42,14 @@ func show_alert(message: String) -> void:
 	_alert_active = true
 
 
+func get_redraw_count_for_test() -> int:
+	return _redraw_count
+
+
+func reset_redraw_count_for_test() -> void:
+	_redraw_count = 0
+
+
 func _process(delta: float) -> void:
 	if _alert_active and _alert_label != null:
 		_alert_elapsed += delta
@@ -47,7 +58,18 @@ func _process(delta: float) -> void:
 		if _alert_elapsed >= 3.8:
 			_alert_label.visible = false
 			_alert_active = false
-	queue_redraw()
+	var stick_active := false
+	var stick_current := Vector2.ZERO
+	if _touch_input != null and is_instance_valid(_touch_input) and _touch_input.has_method("get_left_stick_state"):
+		var stick: Dictionary = _touch_input.call("get_left_stick_state")
+		stick_active = bool(stick.get("active", false))
+		stick_current = stick.get("current", Vector2.ZERO)
+	if stick_active or _last_stick_active:
+		if not stick_active or not _last_stick_active or stick_current.distance_squared_to(_last_stick_current) > 0.25:
+			_redraw_count += 1
+			queue_redraw()
+	_last_stick_active = stick_active
+	_last_stick_current = stick_current
 
 
 func _draw() -> void:
