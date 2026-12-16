@@ -7,6 +7,9 @@ const PASSIVE_IGNORE_OWNER: StringName = &"act1_survival_hud_passive"
 const SHOVE_IGNORE_OWNER: StringName = &"act1_survival_hud_shove"
 const MIN_SHOVE_DP: float = 54.0
 const BREACH_BEACON_POS := Vector3(24.0, 0.0, -88.0)
+const SHOVE_THREAT_RADIUS_M: float = 6.5
+const SHOVE_CALM_ALPHA: float = 0.42
+const SHOVE_THREAT_ALPHA: float = 1.0
 
 signal shove_pressed()
 
@@ -32,6 +35,10 @@ var _wounded: bool = false
 var _pulse_flash_alpha: float = 0.0
 var _wounded_phase_s: float = 0.0
 var _fade_tween: Tween = null
+var _shove_calm_style: StyleBoxFlat = null
+var _shove_threat_style: StyleBoxFlat = null
+var _shove_threat_active: bool = false
+var _shove_threat_dist_override_m: float = -1.0
 
 
 func _init() -> void:
@@ -180,6 +187,40 @@ func _process(delta: float) -> void:
 		_update_pulse_visual()
 	if _escape_banner != null and _escape_banner.visible and _escape_label != null:
 		_update_escape_compass_label()
+	_update_shove_threat_visual()
+
+
+func set_shove_threat_distance_override_for_test(dist_m: float) -> void:
+	_shove_threat_dist_override_m = dist_m
+	_update_shove_threat_visual()
+
+
+func get_shove_alpha() -> float:
+	return _shove_btn.modulate.a if _shove_btn != null else 0.0
+
+
+func is_shove_threat_highlighted() -> bool:
+	return _shove_threat_active
+
+
+func _update_shove_threat_visual() -> void:
+	if _shove_btn == null:
+		return
+	var dist := _shove_threat_dist_override_m
+	if dist < 0.0:
+		dist = INF
+		if _controller != null and is_instance_valid(_controller) and _controller.has_method("get_nearest_adult_distance"):
+			dist = float(_controller.call("get_nearest_adult_distance"))
+	var threat := dist <= SHOVE_THREAT_RADIUS_M
+	if threat == _shove_threat_active and is_equal_approx(_shove_btn.modulate.a, SHOVE_THREAT_ALPHA if threat else SHOVE_CALM_ALPHA):
+		return
+	_shove_threat_active = threat
+	_shove_btn.modulate.a = SHOVE_THREAT_ALPHA if threat else SHOVE_CALM_ALPHA
+	_shove_btn.text = "SHOVE!" if threat else "SHOVE"
+	if threat and _shove_threat_style != null:
+		_shove_btn.add_theme_stylebox_override("normal", _shove_threat_style)
+	elif (not threat) and _shove_calm_style != null:
+		_shove_btn.add_theme_stylebox_override("normal", _shove_calm_style)
 
 
 func _update_escape_compass_label() -> void:
@@ -271,12 +312,18 @@ func _build_ui() -> void:
 	_shove_btn.focus_mode = Control.FOCUS_NONE
 	_shove_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	_shove_btn.add_theme_font_size_override("font_size", 18)
-	var btn_style := StyleBoxFlat.new()
-	btn_style.bg_color = Color(0.18, 0.22, 0.27, 0.86)
-	btn_style.border_color = Color(0.86, 0.74, 0.48, 0.92)
-	btn_style.set_border_width_all(2)
-	btn_style.set_corner_radius_all(12)
-	_shove_btn.add_theme_stylebox_override("normal", btn_style)
+	_shove_calm_style = StyleBoxFlat.new()
+	_shove_calm_style.bg_color = Color(0.16, 0.20, 0.25, 0.86)
+	_shove_calm_style.border_color = Color(0.64, 0.68, 0.72, 0.75)
+	_shove_calm_style.set_border_width_all(2)
+	_shove_calm_style.set_corner_radius_all(12)
+	_shove_threat_style = StyleBoxFlat.new()
+	_shove_threat_style.bg_color = Color(0.32, 0.19, 0.07, 0.94)
+	_shove_threat_style.border_color = Color(0.98, 0.72, 0.24, 1.0)
+	_shove_threat_style.set_border_width_all(2)
+	_shove_threat_style.set_corner_radius_all(12)
+	_shove_btn.add_theme_stylebox_override("normal", _shove_calm_style)
+	_shove_btn.modulate.a = SHOVE_CALM_ALPHA
 	_shove_btn.pressed.connect(_on_shove_button_pressed)
 	_root.add_child(_shove_btn)
 

@@ -197,6 +197,20 @@ func get_last_chunk_start_origin() -> Transform3D:
 	return _last_chunk_start_origin
 
 
+func get_nearest_adult_distance() -> float:
+	if _player == null or not is_instance_valid(_player) or not _player.is_inside_tree():
+		return INF
+	var p_pos := _player.global_position
+	var best := INF
+	for adult in _registered_adults:
+		if adult == null or not is_instance_valid(adult) or not adult.is_inside_tree():
+			continue
+		var d := Vector2(adult.global_position.x - p_pos.x, adult.global_position.z - p_pos.z).length()
+		if d < best:
+			best = d
+	return best
+
+
 func set_sim_hp_for_test(value: float) -> void:
 	_hp = clampf(value, 0.0, _max_hp)
 	hp_changed.emit(_hp, _max_hp)

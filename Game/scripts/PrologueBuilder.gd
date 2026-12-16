@@ -86,6 +86,8 @@ var _curtain_pivots: Array[Node3D] = []
 var _tree_canopies: Array[Node3D] = []
 var _front_door: Node3D = null
 var _bedroom_door: Node3D = null
+var _bedroom_lamp: OmniLight3D = null
+var _living_lamp: OmniLight3D = null
 var _street_lamp: OmniLight3D = null
 var _clock_s: float = 0.0
 var _prev_player_z: float = 0.0
@@ -179,6 +181,7 @@ func _physics_process(_delta: float) -> void:
 	# The gate only arms once the player has been clearly on the court side of it.
 	if z > REVEAL_GATE_CENTER.z + 2.0 and _player.global_position.x > 8.0:
 		_reveal_armed = true
+	_update_indoor_light_gating(z)
 	_prev_player_z = z
 
 
@@ -199,32 +202,34 @@ func _process(delta: float) -> void:
 # --------------------------------------------------------------------------- setup
 
 func _create_materials() -> void:
-	_m["plaster"] = _mat(Color(0.82, 0.77, 0.67), 0.94)
-	_m["floor_wood"] = _mat(Color(0.30, 0.20, 0.14), 0.88)
-	_m["brick"] = _mat(Color(0.40, 0.21, 0.15), 0.91)
-	_m["brick_dark"] = _mat(Color(0.27, 0.16, 0.13), 0.93)
-	_m["roof"] = _mat(Color(0.16, 0.19, 0.22), 0.91)
-	_m["wood"] = _mat(Color(0.25, 0.16, 0.10), 0.79)
-	_m["wood_light"] = _mat(Color(0.48, 0.32, 0.19), 0.82)
+	_m["plaster"] = _mat(Color(0.86, 0.81, 0.72), 0.94)
+	_m["floor_wood"] = _mat(Color(0.35, 0.24, 0.17), 0.88)
+	_m["brick"] = _mat(Color(0.45, 0.25, 0.19), 0.91)
+	_m["brick_dark"] = _mat(Color(0.32, 0.20, 0.17), 0.93)
+	_m["roof"] = _mat(Color(0.20, 0.23, 0.27), 0.91)
+	_m["wood"] = _mat(Color(0.29, 0.20, 0.13), 0.86)
+	_m["wood_light"] = _mat(Color(0.54, 0.38, 0.23), 0.86)
 	_m["metal"] = _mat(Color(0.20, 0.23, 0.25), 0.62, 0.35)
-	_m["rubble"] = _mat(Color(0.40, 0.35, 0.30), 0.98)
+	_m["rubble"] = _mat(Color(0.45, 0.40, 0.35), 0.98)
 	_m["glass"] = _mat(Color(0.23, 0.36, 0.41, 0.48), 0.24)
 	(_m["glass"] as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_m["window_dark"] = _mat(Color(0.05, 0.07, 0.09), 0.3)
-	_m["fabric"] = _mat(Color(0.22, 0.29, 0.34), 0.96)
-	_m["awning"] = _mat(Color(0.50, 0.17, 0.14), 0.96)
-	_m["road"] = _mat(Color(0.17, 0.18, 0.19), 0.98)
-	_m["marking"] = _mat(Color(0.62, 0.58, 0.40), 0.95)
-	_m["sidewalk"] = _mat(Color(0.43, 0.42, 0.39), 0.96)
-	_m["court"] = _mat(Color(0.34, 0.32, 0.29), 0.97)
-	_m["grass"] = _mat(Color(0.20, 0.25, 0.17), 1.0)
-	_m["leaf"] = _mat(Color(0.16, 0.27, 0.15), 1.0)
+	_m["fabric"] = _mat(Color(0.25, 0.32, 0.37), 0.96)
+	_m["awning"] = _mat(Color(0.54, 0.20, 0.17), 0.96)
+	_m["road"] = _mat(Color(0.21, 0.22, 0.24), 0.98)
+	_m["marking"] = _mat(Color(0.67, 0.63, 0.45), 0.95)
+	_m["sidewalk"] = _mat(Color(0.48, 0.47, 0.44), 0.96)
+	_m["court"] = _mat(Color(0.39, 0.37, 0.34), 0.97)
+	_m["grass"] = _mat(Color(0.23, 0.28, 0.20), 1.0)
+	_m["leaf"] = _mat(Color(0.19, 0.30, 0.18), 1.0)
 	_m["car_a"] = _mat(Color(0.30, 0.10, 0.10), 0.55, 0.25)
 	_m["car_b"] = _mat(Color(0.14, 0.20, 0.27), 0.55, 0.25)
 	_m["van"] = _mat(Color(0.66, 0.64, 0.58), 0.6, 0.2)
 	var beacon_mat := StandardMaterial3D.new()
 	beacon_mat.albedo_color = Color(0.86, 0.62, 0.18)
 	beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beacon_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	beacon_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_m["exit_beacon"] = beacon_mat
 	# Character palettes: skin, shirt, pants, shoes, hair, detail, eyes.
 	_m["skin"] = _mat(Color(0.55, 0.36, 0.26), 0.85)
@@ -241,15 +246,13 @@ func _prepare_environment() -> void:
 	var world := _subviewport.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if world != null and world.environment != null:
 		var env := world.environment
-		env.background_mode = Environment.BG_SKY
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.11, 0.12, 0.15)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.47, 0.43, 0.40)
-		env.ambient_light_energy = 0.72
-		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		env.fog_enabled = true
-		env.fog_light_color = Color(0.37, 0.39, 0.42)
-		env.fog_density = 0.006
-		env.fog_sky_affect = 0.25
+		env.ambient_light_color = Color(0.50, 0.46, 0.43)
+		env.ambient_light_energy = 0.78
+		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		env.fog_enabled = false
 		env.ssao_enabled = false
 		env.sdfgi_enabled = false
 		env.glow_enabled = false
@@ -302,6 +305,9 @@ func _mat(color: Color, roughness: float = 0.9, metallic: float = 0.0) -> Standa
 	material.albedo_color = color
 	material.roughness = roughness
 	material.metallic = metallic
+	if metallic <= 0.01 and roughness >= 0.85:
+		material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+		material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	return material
 
 
@@ -472,6 +478,11 @@ func _build_home() -> void:
 	_box(_arena, "PorchPillarLeft", Vector3(-2.20, 1.25, -19.7), Vector3(0.32, 2.50, 0.32), plaster, true)
 	_box(_arena, "PorchPillarRight", Vector3(2.20, 1.25, -19.7), Vector3(0.32, 2.50, 0.32), plaster, true)
 	_box(_arena, "PorchLintel", Vector3(0.0, 2.55, -19.7), Vector3(4.72, 0.22, 0.34), _m["wood"], false)
+	# Warm timber doorway trims highlight indoor circulation paths without extra lights.
+	_box(_arena, "BedroomDoorTrimLintel", Vector3(0.0, 2.26, -2.30), Vector3(2.40, 0.10, 0.36), _m["wood_light"], false)
+	_box(_arena, "HallArchTrimLintel", Vector3(0.0, 2.26, -7.70), Vector3(2.40, 0.10, 0.36), _m["wood_light"], false)
+	_box(_arena, "LivingFoyerTrimLintel", Vector3(0.0, 2.26, -13.40), Vector3(2.40, 0.10, 0.36), _m["wood_light"], false)
+	_box(_arena, "FrontDoorTrimLintel", Vector3(0.0, 2.26, -16.80), Vector3(2.40, 0.10, 0.36), _m["wood_light"], false)
 	_bedroom_door = _make_door(&"BedroomDoor", Vector3(-1.12, 0.0, -2.30), 2.2, 1.45)
 	_front_door = _make_door(&"FrontDoor", Vector3(-1.12, 0.0, -16.80), 2.2, 1.45)
 	_build_house_animation_details()
@@ -551,8 +562,9 @@ func _build_house_animation_details() -> void:
 		var angle := TAU * float(index) / 3.0
 		blade.position = Vector3(-sin(angle) * 0.6, 0.0, -cos(angle) * 0.6)
 		blade.rotation.y = angle
-	_add_light("WarmBedroomLamp", Vector3(-1.55, 2.35, 1.20), Color(1.0, 0.70, 0.43), 0.65, 4.2)
-	_add_light("LivingRoomLamp", Vector3(0.0, 2.50, -10.5), Color(0.95, 0.80, 0.60), 0.35, 5.0)
+	_bedroom_lamp = _add_light("WarmBedroomLamp", Vector3(-1.55, 2.35, 1.20), Color(1.0, 0.70, 0.43), 0.65, 4.2)
+	_living_lamp = _add_light("LivingRoomLamp", Vector3(0.0, 2.50, -10.5), Color(0.95, 0.80, 0.60), 0.35, 5.0)
+	_update_indoor_light_gating(PLAYER_START.z)
 	for index in range(2):
 		var curtain := Node3D.new()
 		curtain.name = "CurtainPivot_%d" % index
@@ -572,6 +584,15 @@ func _add_light(light_name: String, pos: Vector3, color: Color, energy: float, l
 	lamp.shadow_enabled = false
 	_arena.add_child(lamp)
 	return lamp
+
+
+func _update_indoor_light_gating(player_z: float) -> void:
+	# Gate indoor fill lamps by zone so bedroom & living-room never overlap on mobile shaders.
+	# Avenue FlickeringAvenueLamp stays active so Test #70b and town reveal stay deterministic.
+	if _bedroom_lamp != null and is_instance_valid(_bedroom_lamp):
+		_bedroom_lamp.visible = (player_z > -8.5)
+	if _living_lamp != null and is_instance_valid(_living_lamp):
+		_living_lamp.visible = (player_z > -21.0 and player_z < 0.5)
 
 
 # --------------------------------------------------------------------------- court
@@ -690,18 +711,31 @@ func _add_tree(pos: Vector3, index: int) -> void:
 	canopy.name = "WindCanopy_%d" % index
 	canopy.position = pos + Vector3(0.0, 2.9, 0.0)
 	_arena.add_child(canopy)
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 8
+	sphere.rings = 5
+	var arrays := sphere.get_mesh_arrays()
+	var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var norms := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var leaf_scale := Vector3(0.95, 0.74, 0.90)
+	var xform_basis := Basis.from_scale(leaf_scale)
+	var norm_basis := Basis.from_scale(Vector3(1.0 / leaf_scale.x, 1.0 / leaf_scale.y, 1.0 / leaf_scale.z))
 	for offset: Vector3 in [Vector3.ZERO, Vector3(0.65, 0.18, 0.12), Vector3(-0.58, 0.10, -0.16)]:
-		var leaves := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = 1.0
-		sphere.height = 2.0
-		sphere.radial_segments = 10
-		sphere.rings = 6
-		leaves.mesh = sphere
-		leaves.material_override = _m["leaf"]
-		leaves.position = offset
-		leaves.scale = Vector3(0.95, 0.74, 0.90)
-		canopy.add_child(leaves)
+		var xf := Transform3D(xform_basis, offset)
+		for idx in indices:
+			st.set_normal((norm_basis * norms[idx]).normalized())
+			st.add_vertex(xf * verts[idx])
+	st.index()
+	var leaves := MeshInstance3D.new()
+	leaves.name = "CanopyLeaves"
+	leaves.mesh = st.commit()
+	leaves.material_override = _m["leaf"]
+	canopy.add_child(leaves)
 	_tree_canopies.append(canopy)
 
 

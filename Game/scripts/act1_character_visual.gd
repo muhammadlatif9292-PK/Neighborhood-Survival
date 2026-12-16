@@ -199,6 +199,19 @@ func _process(delta: float) -> void:
 	}
 
 
+var _head_mesh: MeshInstance3D = null
+var _torso_meshes: Array[MeshInstance3D] = []
+var _arm_meshes: Array[MeshInstance3D] = []
+var _head_mat: StandardMaterial3D = null
+var _torso_mat: StandardMaterial3D = null
+var _arms_mat: StandardMaterial3D = null
+var _lower_mat: StandardMaterial3D = null
+var _cam_dist_m: float = 5.0
+var _cam_dist_override_m: float = -1.0
+var _fade_head_alpha: float = 1.0
+var _fade_torso_alpha: float = 1.0
+var _fade_arm_alpha: float = 1.0
+
 # --------------------------------------------------------------------------- build
 
 func _default_palette() -> Array[StandardMaterial3D]:
@@ -215,13 +228,19 @@ func _default_palette() -> Array[StandardMaterial3D]:
 
 
 func _build_character() -> void:
-	var skin := _palette[0]
-	var shirt := _palette[1]
-	var pants := _palette[2]
-	var shoes := _palette[3]
-	var hair := _palette[4]
-	var detail := _palette[5]
-	var eyes := _palette[6]
+	var skin_col := _palette[0].albedo_color
+	var shirt_col := _palette[1].albedo_color
+	var pants_col := _palette[2].albedo_color
+	var shoes_col := _palette[3].albedo_color
+	var hair_col := _palette[4].albedo_color
+	var detail_col := _palette[5].albedo_color
+	var eyes_col := _palette[6].albedo_color
+
+	_head_mat = _group_material()
+	_torso_mat = _group_material()
+	_arms_mat = _group_material()
+	_lower_mat = _group_material()
+
 	_rig = Node3D.new()
 	_rig.name = "Rig"
 	add_child(_rig)
@@ -229,106 +248,240 @@ func _build_character() -> void:
 	_pelvis.name = "Pelvis"
 	_pelvis.position = Vector3(0.0, HIP_HEIGHT, 0.0)
 	_rig.add_child(_pelvis)
-	_add_capsule(_pelvis, "PelvisMesh", 0.16, 0.30, pants, Vector3(0.0, 0.02, 0.0), Vector3(1.12, 1.0, 0.82))
+	_add_merged_mesh(_pelvis, "PelvisMesh", _lower_mat, [
+		_part(_capsule_prim(0.16, 0.30), Vector3(0.0, 0.02, 0.0), Vector3(1.12, 1.0, 0.82), pants_col)
+	])
+
 	_torso = Node3D.new()
 	_torso.name = "Torso"
 	_torso.position = Vector3(0.0, 0.0, 0.0)
 	_pelvis.add_child(_torso)
-	_add_capsule(_torso, "TorsoMesh", 0.19, 0.64, shirt, Vector3(0.0, 0.30, 0.0), Vector3(1.10, 1.0, 0.74))
-	_add_capsule(_torso, "NeckMesh", 0.05, 0.14, skin, Vector3(0.0, 0.62, 0.0), Vector3.ONE)
+	var torso_parts: Array[Dictionary] = [
+		_part(_capsule_prim(0.19, 0.64), Vector3(0.0, 0.30, 0.0), Vector3(1.10, 1.0, 0.74), shirt_col),
+	]
+	if style == Style.INFECTED_ADULT:
+		torso_parts.append(_part(_box_prim(Vector3(0.20, 0.30, 0.04)), Vector3(0.05, 0.28, -0.135), Vector3.ONE, detail_col))
+	_torso_meshes.append(_add_merged_mesh(_torso, "TorsoMesh", _torso_mat, torso_parts))
+	_torso_meshes.append(_add_merged_mesh(_torso, "NeckMesh", _torso_mat, [
+		_part(_capsule_prim(0.05, 0.14), Vector3(0.0, 0.62, 0.0), Vector3.ONE, skin_col),
+	]))
+
 	_head = Node3D.new()
 	_head.name = "Head"
 	_head.position = Vector3(0.0, 0.70, 0.0)
 	_torso.add_child(_head)
-	_add_sphere(_head, "HeadMesh", 0.13, skin, Vector3(0.0, 0.07, 0.0), Vector3(0.92, 1.08, 1.0))
-	_add_sphere(_head, "HairMesh", 0.135, hair, Vector3(0.0, 0.11, 0.015), Vector3(0.95, 0.72, 1.0))
-	_add_sphere(_head, "EyeL", 0.02, eyes, Vector3(-0.045, 0.09, -0.118), Vector3.ONE)
-	_add_sphere(_head, "EyeR", 0.02, eyes, Vector3(0.045, 0.09, -0.118), Vector3.ONE)
-	_add_sphere(_head, "Nose", 0.025, skin, Vector3(0.0, 0.055, -0.13), Vector3.ONE)
+	_head_mesh = _add_merged_mesh(_head, "HeadMesh", _head_mat, [
+		_part(_sphere_prim(0.13), Vector3(0.0, 0.07, 0.0), Vector3(0.92, 1.08, 1.0), skin_col),
+		_part(_sphere_prim(0.135), Vector3(0.0, 0.11, 0.015), Vector3(0.95, 0.72, 1.0), hair_col),
+		_part(_sphere_prim(0.02), Vector3(-0.045, 0.09, -0.118), Vector3.ONE, eyes_col),
+		_part(_sphere_prim(0.02), Vector3(0.045, 0.09, -0.118), Vector3.ONE, eyes_col),
+		_part(_sphere_prim(0.025), Vector3(0.0, 0.055, -0.13), Vector3.ONE, skin_col),
+	])
+
 	for side: float in [-1.0, 1.0]:
 		var arm := Node3D.new()
 		arm.name = "ArmL" if side < 0.0 else "ArmR"
 		arm.position = Vector3(side * 0.245, 0.56, 0.0)
 		_torso.add_child(arm)
-		_add_capsule(arm, "UpperArm", 0.056, 0.31, shirt, Vector3(0.0, -0.15, 0.0), Vector3.ONE)
+		_arm_meshes.append(_add_merged_mesh(arm, "UpperArm", _arms_mat, [
+			_part(_capsule_prim(0.056, 0.31), Vector3(0.0, -0.15, 0.0), Vector3.ONE, shirt_col)
+		]))
 		var elbow := Node3D.new()
 		elbow.name = "Elbow"
 		elbow.position = Vector3(0.0, -0.30, 0.0)
 		arm.add_child(elbow)
-		_add_capsule(elbow, "Forearm", 0.048, 0.29, skin, Vector3(0.0, -0.14, 0.0), Vector3.ONE)
-		_add_sphere(elbow, "Hand", 0.052, skin, Vector3(0.0, -0.30, 0.0), Vector3.ONE)
+		_arm_meshes.append(_add_merged_mesh(elbow, "Forearm", _arms_mat, [
+			_part(_capsule_prim(0.048, 0.29), Vector3(0.0, -0.14, 0.0), Vector3.ONE, skin_col),
+		]))
+		_arm_meshes.append(_add_merged_mesh(elbow, "Hand", _arms_mat, [
+			_part(_sphere_prim(0.052), Vector3(0.0, -0.30, 0.0), Vector3.ONE, skin_col),
+		]))
 		_arms.append(arm)
 		_elbows.append(elbow)
+
 		var leg := Node3D.new()
 		leg.name = "LegL" if side < 0.0 else "LegR"
 		leg.position = Vector3(side * 0.10, -0.01, 0.0)
 		_pelvis.add_child(leg)
-		_add_capsule(leg, "Thigh", 0.086, 0.44, pants, Vector3(0.0, -THIGH * 0.5, 0.0), Vector3.ONE)
+		_add_merged_mesh(leg, "Thigh", _lower_mat, [
+			_part(_capsule_prim(0.086, 0.44), Vector3(0.0, -THIGH * 0.5, 0.0), Vector3.ONE, pants_col)
+		])
 		var knee := Node3D.new()
 		knee.name = "Knee"
 		knee.position = Vector3(0.0, -THIGH, 0.0)
 		leg.add_child(knee)
-		_add_capsule(knee, "Shin", 0.066, 0.44, pants, Vector3(0.0, -SHIN * 0.5, 0.0), Vector3.ONE)
+		_add_merged_mesh(knee, "Shin", _lower_mat, [
+			_part(_capsule_prim(0.066, 0.44), Vector3(0.0, -SHIN * 0.5, 0.0), Vector3.ONE, pants_col)
+		])
 		var foot := Node3D.new()
 		foot.name = "Foot"
 		foot.position = Vector3(0.0, -SHIN, 0.0)
 		knee.add_child(foot)
-		_add_box(foot, "Shoe", Vector3(0.11, 0.08, 0.27), Vector3(0.0, -0.04, -0.06), shoes)
+		_add_merged_mesh(foot, "Shoe", _lower_mat, [
+			_part(_box_prim(Vector3(0.11, 0.08, 0.27)), Vector3(0.0, -0.04, -0.06), Vector3.ONE, shoes_col)
+		])
 		_legs.append(leg)
 		_knees.append(knee)
 		_feet.append(foot)
 	_debug_pose = {"state": 0}
-	# Torso mesh offsets are relative to the pelvis, shoulders sit near y=0.56 above the hip.
-	if style == Style.INFECTED_ADULT:
-		_add_box(_torso, "TornShirtPatch", Vector3(0.20, 0.30, 0.04), Vector3(0.05, 0.28, -0.135), detail)
 
 
-func _add_capsule(parent: Node3D, node_name: String, radius: float, height: float, material: StandardMaterial3D, pos: Vector3, scale_value: Vector3) -> MeshInstance3D:
-	var mesh_instance := MeshInstance3D.new()
-	mesh_instance.name = node_name
-	var capsule := CapsuleMesh.new()
-	capsule.radius = radius
-	capsule.height = maxf(height, radius * 2.0)
-	capsule.radial_segments = 10
-	capsule.rings = 3
-	mesh_instance.mesh = capsule
-	mesh_instance.material_override = material
-	mesh_instance.position = pos
-	mesh_instance.scale = scale_value
-	parent.add_child(mesh_instance)
-	return mesh_instance
+func _physics_process(_delta: float) -> void:
+	if style != Style.HAMAD:
+		return
+	var dist := _cam_dist_override_m
+	if dist < 0.0:
+		dist = 5.0
+		if is_inside_tree() and get_viewport() != null:
+			var cam := get_viewport().get_camera_3d()
+			if cam != null:
+				var eye_pos := global_position + Vector3(0.0, 1.50, 0.0)
+				dist = cam.global_position.distance_to(eye_pos)
+	update_silhouette_fade(dist)
+	# Hard recovery: never allow head or body meshes to stay latched hidden outside close-up range.
+	if _cam_dist_m > 1.80:
+		if _head_mesh != null:
+			_head_mesh.visible = true
+		for torso_mesh in _torso_meshes:
+			if torso_mesh != null:
+				torso_mesh.visible = true
+		for arm_mesh in _arm_meshes:
+			if arm_mesh != null:
+				arm_mesh.visible = true
 
 
-func _add_sphere(parent: Node3D, node_name: String, radius: float, material: StandardMaterial3D, pos: Vector3, scale_value: Vector3) -> MeshInstance3D:
-	var mesh_instance := MeshInstance3D.new()
-	mesh_instance.name = node_name
-	var sphere := SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	sphere.radial_segments = 12
-	sphere.rings = 6
-	mesh_instance.mesh = sphere
-	mesh_instance.material_override = material
-	mesh_instance.position = pos
-	mesh_instance.scale = scale_value
-	parent.add_child(mesh_instance)
-	return mesh_instance
+func set_cam_dist_override_for_test(dist_m: float) -> void:
+	_cam_dist_override_m = dist_m
+	if dist_m >= 0.0:
+		update_silhouette_fade(dist_m)
 
 
-func _add_box(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, material: StandardMaterial3D) -> MeshInstance3D:
-	var mesh_instance := MeshInstance3D.new()
-	mesh_instance.name = node_name
-	var box := BoxMesh.new()
-	box.size = size
-	mesh_instance.mesh = box
-	mesh_instance.material_override = material
-	mesh_instance.position = pos
-	parent.add_child(mesh_instance)
-	return mesh_instance
+func update_silhouette_fade(cam_dist_m: float) -> void:
+	_cam_dist_m = cam_dist_m
+	if style != Style.HAMAD:
+		return
+	_fade_head_alpha = _band_alpha(cam_dist_m, 1.35, 1.65)
+	_fade_torso_alpha = _band_alpha(cam_dist_m, 1.05, 1.35)
+	_fade_arm_alpha = _band_alpha(cam_dist_m, 0.85, 1.05)
+	_apply_part_fade(_head_mesh, _head_mat, _fade_head_alpha)
+	for torso_mesh in _torso_meshes:
+		_apply_part_fade(torso_mesh, _torso_mat, _fade_torso_alpha)
+	for arm_mesh in _arm_meshes:
+		_apply_part_fade(arm_mesh, _arms_mat, _fade_arm_alpha)
+
+
+func get_fade_state_for_test() -> Dictionary:
+	return {
+		"cam_dist_m": _cam_dist_m,
+		"head_alpha": _fade_head_alpha,
+		"torso_alpha": _fade_torso_alpha,
+		"arm_alpha": _fade_arm_alpha,
+		"head_visible": _head_mesh != null and _head_mesh.visible,
+		"torso_visible": not _torso_meshes.is_empty() and _torso_meshes[0].visible,
+		"arms_visible": not _arm_meshes.is_empty() and _arm_meshes[0].visible,
+		"legs_visible": not _legs.is_empty() and _legs[0].visible,
+	}
+
+
+func _band_alpha(dist_m: float, zero_at: float, full_at: float) -> float:
+	if dist_m > 1.80 or dist_m >= full_at:
+		return 1.0
+	if dist_m <= zero_at:
+		return 0.0
+	return clampf((dist_m - zero_at) / maxf(0.001, full_at - zero_at), 0.0, 1.0)
+
+
+func _apply_part_fade(mesh_inst: MeshInstance3D, mat: StandardMaterial3D, alpha: float) -> void:
+	if mesh_inst == null:
+		return
+	mesh_inst.visible = alpha > 0.01
+	if mat != null:
+		if alpha >= 0.99:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+		elif alpha <= 0.01:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+		else:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color = Color(1.0, 1.0, 1.0, alpha)
+
+
+func _part(prim: PrimitiveMesh, pos: Vector3, scale_val: Vector3, color: Color) -> Dictionary:
+	return {"prim": prim, "pos": pos, "scale": scale_val, "color": color}
+
+
+func _capsule_prim(radius: float, height: float) -> CapsuleMesh:
+	var c := CapsuleMesh.new()
+	c.radius = radius
+	c.height = maxf(height, radius * 2.0)
+	c.radial_segments = 10
+	c.rings = 3
+	return c
+
+
+func _sphere_prim(radius: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = radius
+	s.height = radius * 2.0
+	s.radial_segments = 10
+	s.rings = 5
+	return s
+
+
+func _box_prim(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+
+func _add_merged_mesh(parent: Node3D, node_name: String, material: StandardMaterial3D, parts: Array[Dictionary]) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for entry in parts:
+		var prim: PrimitiveMesh = entry["prim"]
+		var pos: Vector3 = entry["pos"]
+		var sc: Vector3 = entry["scale"]
+		var col: Color = entry["color"]
+		var xform := Transform3D(Basis.from_scale(sc), pos)
+		var inv_scale := Vector3(1.0 / maxf(sc.x, 0.001), 1.0 / maxf(sc.y, 0.001), 1.0 / maxf(sc.z, 0.001))
+		var n_xform := Basis.from_scale(inv_scale)
+		var arrays := prim.get_mesh_arrays()
+		var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var norms := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+		var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+		st.set_color(col)
+		if indices.is_empty():
+			for vi in range(verts.size()):
+				st.set_normal((n_xform * norms[vi]).normalized())
+				st.add_vertex(xform * verts[vi])
+		else:
+			for idx in indices:
+				st.set_normal((n_xform * norms[idx]).normalized())
+				st.add_vertex(xform * verts[idx])
+	st.index()
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = st.commit()
+	mi.material_override = material
+	parent.add_child(mi)
+	return mi
+
+
+func _group_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.9
+	material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	return material
 
 
 func _material(albedo: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = albedo
 	material.roughness = 0.9
+	material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	return material
